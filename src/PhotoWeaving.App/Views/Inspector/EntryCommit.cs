@@ -13,12 +13,12 @@ namespace PhotoWeaving.App.Views.Inspector;
 /// on Enter and on focus loss and restores the source value on Esc; a rejected entry is reset too. Spinner arrows
 /// (buttons, keyboard arrows, wheel) still apply each step at once.
 /// <para>
-/// R4a-1, R4a-2: window commands commit the focused field first (<see cref="CommitFocused"/>). A field detached from
+/// Window commands commit the focused field first (<see cref="CommitFocused"/>). A field detached from
 /// the window, or whose data context changed, writes nothing: its text belongs to a view or object that is gone.
 /// A field the user has not typed in since the last sync is not written either, so a field showing a value of a
 /// replaced document cannot copy it into the new one. Typing (text input, Backspace/Delete, cut, paste) and spinner steps mark the field;
 /// sync (commit, Esc, data context change) clears the mark. Values pushed by the source (undo, redo, wheel) do not
-/// mark it, and retyping a value the field showed before counts as typed (R5-1).
+/// mark it, and retyping a value the field showed before counts as typed.
 /// </para>
 /// </summary>
 public static class EntryCommit

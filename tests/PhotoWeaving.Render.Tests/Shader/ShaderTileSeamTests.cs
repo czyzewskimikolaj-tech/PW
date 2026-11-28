@@ -71,7 +71,7 @@ public class ShaderTileSeamTests(ITestOutputHelper output)
             new TileRect(0, 0, 4096, 4096), f32, [(CpuTileRenderer.TileSize, 0)]);
 
     /// <summary>
-    /// Decision 33: <see cref="ShaderScenes.FourSetsCycleTight"/> in its 384×288 frame, whose cells over the SkSL limit
+    /// <see cref="ShaderScenes.FourSetsCycleTight"/> in its 384×288 frame, whose cells over the SkSL limit
     /// are computed by the reference renderer; which pixels take that path does not depend on the tile grid.
     /// </summary>
     [Theory]

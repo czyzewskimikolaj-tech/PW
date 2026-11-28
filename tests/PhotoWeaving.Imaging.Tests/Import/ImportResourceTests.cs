@@ -135,7 +135,7 @@ public class ImportResourceTests(ITestOutputHelper output)
 
     private static void Notice(string text) => IsolatedProcess.Notice(text);
 
-    /// <summary>Decision 41 (short stability): 50 repeated imports, good and damaged, leak neither memory nor descriptors.</summary>
+    /// <summary>Short stability: 50 repeated imports, good and damaged, leak neither memory nor descriptors.</summary>
     [Fact]
     public void Repeated_imports_do_not_leak_memory_or_descriptors() =>
         IsolatedProcess.Run(output, typeof(ImportResourceTests), nameof(RepeatedImportsScenario));
