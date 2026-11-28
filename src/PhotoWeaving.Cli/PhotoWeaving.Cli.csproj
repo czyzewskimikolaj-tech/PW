@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cli: headless render and export of a project, for tests and measurements. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>PhotoWeaving.Cli</RootNamespace>
+    <AssemblyName>PhotoWeaving.Cli</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />
+    <ProjectReference Include="..\PhotoWeaving.Render\PhotoWeaving.Render.csproj" />
+    <ProjectReference Include="..\PhotoWeaving.Imaging\PhotoWeaving.Imaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoWeaving.Cli.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             x:Class="PhotoWeaving.App.Views.Inspector.BezierStripsInspectorView"
+             x:DataType="vm:BezierStripsInspectorViewModel">
+  <!-- Single Bézier strips: stacking list, width and source; curves are drawn on the canvas. -->
+  <StackPanel x:Name="BezierInspectorRoot" Spacing="4">
+    <TextBlock Classes="section" Text="{Binding Title}" />
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Bezier_Hint}" />
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button x:Name="AddBezierButton" Content="{l:Tr Bezier_Add}" Command="{Binding AddCommand}" />
+      <Button Classes="icon" Command="{Binding MoveUpCommand}" ToolTip.Tip="{l:Tr Bezier_MoveUp}"
+              AutomationProperties.Name="{l:Tr Bezier_MoveUp}">
+        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" RenderTransform="rotate(180deg)" />
+      </Button>
+      <Button Classes="icon" Command="{Binding MoveDownCommand}" ToolTip.Tip="{l:Tr Bezier_MoveDown}"
+              AutomationProperties.Name="{l:Tr Bezier_MoveDown}">
+        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
+      </Button>
+      <Button Content="{l:Tr Bezier_Remove}" Command="{Binding RemoveCommand}" />
+    </StackPanel>
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding LimitText}" IsVisible="{Binding !CanAdd}" />
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Bezier_Empty}" IsVisible="{Binding IsEmpty}" />
+    <ListBox x:Name="BezierList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" MaxHeight="148"
+             IsVisible="{Binding !IsEmpty}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:BezierStripItemViewModel">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
+      <ContentControl x:Name="BezierWidthField" Content="{Binding Width}" />
+      <Grid ColumnDefinitions="92,*">
+        <TextBlock Classes="label" Text="{l:Tr Bezier_Source}" />
+        <ComboBox x:Name="BezierSourceBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding SourceOptions}"
+                  SelectedItem="{Binding SelectedSourceOption}" AutomationProperties.Name="{l:Tr Bezier_Source}" />
+      </Grid>
+    </StackPanel>
+    <TextBlock Classes="section" Text="{l:Tr Set_PatternsSection}" IsVisible="{Binding HasPairs}" />
+    <ItemsControl ItemsSource="{Binding Pairs}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

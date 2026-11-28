@@ -1,0 +1,153 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:PhotoWeaving.App.Localization"
+        xmlns:cv="using:PhotoWeaving.App.CanvasView"
+        x:Class="PhotoWeaving.App.Views.MainWindow"
+        Title="{l:Tr App_Title}"
+        Background="{DynamicResource Pw.Brush.Window}">
+  <!-- Shell layout. Panel and canvas content goes into the
+       named ContentControl slots: LeftPanelSlot, RightPanelSlot, CanvasSlot. -->
+  <DockPanel x:Name="RootPanel">
+
+    <!-- One top bar: menu left, tools centred, panel switches and Export right. -->
+    <Border x:Name="TopBar" Classes="topbar" DockPanel.Dock="Top">
+      <Grid ColumnDefinitions="*,Auto,*" Margin="4,0,8,0">
+        <Border x:Name="MenuArea" VerticalAlignment="Center">
+          <Menu x:Name="MainMenu">
+            <MenuItem x:Name="FileMenu" Header="{l:Tr Menu_File}">
+              <MenuItem x:Name="FileNewItem" Header="{l:Tr Command_New}" />
+              <MenuItem x:Name="FileOpenItem" Header="{l:Tr Command_Open}" />
+              <MenuItem x:Name="FileSaveItem" Header="{l:Tr Command_Save}" />
+              <MenuItem x:Name="FileSaveAsItem" Header="{l:Tr Command_SaveAs}" />
+              <Separator />
+              <MenuItem x:Name="FileExportItem" Header="{l:Tr Command_Export}" IsEnabled="False"
+                        ToolTip.Tip="{l:Tr Export_Unavailable}" ToolTip.ShowOnDisabled="True" />
+              <Separator />
+              <MenuItem x:Name="FileExitItem" Header="{l:Tr Command_Exit}" Click="OnExitClick" />
+            </MenuItem>
+            <MenuItem x:Name="EditMenu" Header="{l:Tr Menu_Edit}">
+              <MenuItem x:Name="EditUndoItem" Header="{l:Tr Command_Undo}" />
+              <MenuItem x:Name="EditRedoItem" Header="{l:Tr Command_Redo}" />
+            </MenuItem>
+            <MenuItem x:Name="ViewMenu" Header="{l:Tr Menu_View}">
+              <MenuItem x:Name="ViewLeftPanelItem" Header="{l:Tr View_LeftPanel}"
+                        ToggleType="CheckBox" Click="OnLeftPanelMenuClick" />
+              <MenuItem x:Name="ViewRightPanelItem" Header="{l:Tr View_RightPanel}"
+                        ToggleType="CheckBox" Click="OnRightPanelMenuClick" />
+              <MenuItem x:Name="ViewTogglePanelsItem" Header="{l:Tr View_TogglePanels}"
+                        InputGesture="Tab" Click="OnTogglePanelsClick" />
+              <Separator />
+              <MenuItem x:Name="ViewFitItem" Header="{l:Tr Canvas_FitView}" Click="OnFitViewClick" />
+              <MenuItem x:Name="ViewActualSizeItem" Header="{l:Tr Canvas_ActualSize}" Click="OnActualSizeClick" />
+              <Separator />
+              <MenuItem x:Name="LanguageMenu" Header="{l:Tr Menu_Language}">
+                <MenuItem x:Name="LanguageEnglishItem" Header="{l:Tr Language_English}"
+                          ToggleType="Radio" GroupName="Language" Click="OnEnglishClick" />
+                <MenuItem x:Name="LanguagePolishItem" Header="{l:Tr Language_Polish}"
+                          ToggleType="Radio" GroupName="Language" Click="OnPolishClick" />
+              </MenuItem>
+            </MenuItem>
+          </Menu>
+        </Border>
+
+        <Border x:Name="ToolbarArea" Grid.Column="1" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton x:Name="SelectToolButton" Classes="tool" IsChecked="True" Click="OnSelectToolClick"
+                          ToolTip.Tip="{l:Tr Tool_Select_Tip}" AutomationProperties.Name="{l:Tr Tool_Select}">
+              <PathIcon Data="{StaticResource Pw.Icon.Select}" />
+            </ToggleButton>
+            <ToggleButton x:Name="CurveToolButton" Classes="tool" IsEnabled="False" Click="OnCurveToolClick"
+                          ToolTip.Tip="{l:Tr Tool_Curve_Unavailable}" ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{l:Tr Tool_Curve}">
+              <PathIcon Data="{StaticResource Pw.Icon.Curve}" />
+            </ToggleButton>
+            <ToggleButton x:Name="BrushToolButton" Classes="tool" IsEnabled="False" Click="OnBrushToolClick"
+                          ToolTip.Tip="{l:Tr Tool_Brush_Unavailable}" ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{l:Tr Tool_Brush}">
+              <PathIcon Data="{StaticResource Pw.Icon.Brush}" />
+            </ToggleButton>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
+                    HorizontalAlignment="Right" VerticalAlignment="Center">
+          <ToggleButton x:Name="LeftPanelToggle" Classes="icon" IsChecked="True" Click="OnLeftPanelToggleClick"
+                        ToolTip.Tip="{l:Tr Panel_Left_Toggle}" AutomationProperties.Name="{l:Tr Panel_Left_Toggle}">
+            <PathIcon Data="{StaticResource Pw.Icon.PanelLeft}" />
+          </ToggleButton>
+          <ToggleButton x:Name="RightPanelToggle" Classes="icon" IsChecked="True" Click="OnRightPanelToggleClick"
+                        ToolTip.Tip="{l:Tr Panel_Right_Toggle}" AutomationProperties.Name="{l:Tr Panel_Right_Toggle}">
+            <PathIcon Data="{StaticResource Pw.Icon.PanelRight}" />
+          </ToggleButton>
+          <Rectangle Classes="separatorV" Margin="4,0" />
+          <Button x:Name="ExportButton" Classes="accent" IsEnabled="False"
+                  ToolTip.Tip="{l:Tr Export_Unavailable}" ToolTip.ShowOnDisabled="True">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Pw.Icon.Export}" />
+              <TextBlock x:Name="ExportButtonText" Text="{l:Tr Export_Button}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are). -->
+    <Border x:Name="StatusBarArea" Classes="statusbar" DockPanel.Dock="Bottom">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Text="{l:Tr Status_Zoom}" />
+        <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        <Rectangle Classes="separatorV" Height="12" />
+        <TextBlock Text="{l:Tr Status_CanvasSize}" />
+        <TextBlock x:Name="CanvasSizeValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        <Rectangle Classes="separatorV" Height="12" />
+        <TextBlock Text="{l:Tr Status_Cache}" />
+        <TextBlock x:Name="CacheValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        <Rectangle x:Name="PendingSeparator" Classes="separatorV" Height="12" IsVisible="False" />
+        <TextBlock x:Name="PendingValue" Classes="value" IsVisible="False" />
+      </StackPanel>
+    </Border>
+
+    <!-- Left panel: sources and sets. -->
+    <Border x:Name="LeftPanelArea" Classes="panel left" DockPanel.Dock="Left">
+      <DockPanel>
+        <Border Classes="panelHeader" DockPanel.Dock="Top">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="LeftPanelTitle" Text="{l:Tr Panel_Left_Title}" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="LeftPanelCollapseButton" Grid.Column="1" Classes="icon" Click="OnLeftPanelCollapseClick"
+                    ToolTip.Tip="{l:Tr Panel_Collapse}" AutomationProperties.Name="{l:Tr Panel_Collapse}">
+              <PathIcon Data="{StaticResource Pw.Icon.ChevronLeft}" />
+            </Button>
+          </Grid>
+        </Border>
+        <ContentControl x:Name="LeftPanelSlot"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+    </Border>
+
+    <!-- Right panel: parameters of the selection. -->
+    <Border x:Name="RightPanelArea" Classes="panel right" DockPanel.Dock="Right">
+      <DockPanel>
+        <Border Classes="panelHeader" DockPanel.Dock="Top">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="RightPanelTitle" Text="{l:Tr Panel_Right_Title}" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="RightPanelCollapseButton" Grid.Column="1" Classes="icon" Click="OnRightPanelCollapseClick"
+                    ToolTip.Tip="{l:Tr Panel_Collapse}" AutomationProperties.Name="{l:Tr Panel_Collapse}">
+              <PathIcon Data="{StaticResource Pw.Icon.ChevronRight}" />
+            </Button>
+          </Grid>
+        </Border>
+        <ContentControl x:Name="RightPanelSlot"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+    </Border>
+
+    <!-- Canvas: fills the rest. -->
+    <Border x:Name="CanvasArea" Classes="canvasHost">
+      <ContentControl x:Name="CanvasSlot"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <!-- Empty until the project view model feeds the canvas. -->
+        <cv:PreviewCanvas x:Name="PreviewCanvas" />
+      </ContentControl>
+    </Border>
+  </DockPanel>
+</Window>

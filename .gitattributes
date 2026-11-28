@@ -1,0 +1,29 @@
+# Jednakowe końce linii na Linuksie (chmura, CI) i na Windows
+* text=auto eol=lf
+
+*.cs     text diff=csharp
+*.sksl   text
+*.axaml  text
+*.csproj text
+*.props  text
+*.targets text
+*.slnx   text
+*.json   text
+*.md     text
+
+# Skrypty Windows
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Pliki binarne, w tym wzorce obrazów
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.tif  binary
+*.tiff binary
+*.icc  binary
+*.ico  binary
+*.ttf  binary
+*.otf  binary
+*.br   binary

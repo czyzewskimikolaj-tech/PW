@@ -1,0 +1,340 @@
+name: ci
+
+on:
+  push:
+    branches: ['main', 'e*', 'claude/**']
+    # documentation-only commits do not spend CI minutes
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_UI_LANGUAGE: en
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  linux:
+    name: build + test (Linux)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore PhotoWeaving.slnx
+      - name: Build
+        id: build
+        run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      - name: Test
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # the same SkSL on a GPU surface (Mesa llvmpipe, correctness only) against the CPU render
+      - name: GPU correctness (llvmpipe, xvfb-run)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          PHOTOWEAVING_REQUIRE_GPU: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri
+          xvfb-run -a dotnet test tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj -c Release --no-build --filter "Category=Gpu" --logger "trx;LogFileName=linux-gpu.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # the App window opens under Xvfb, GPU request and --software, startup report read back.
+      # Avalonia rejects llvmpipe for GLX (X11PlatformOptions.GlxRendererBlacklist) and silently renders Software;
+      # the GPU run lifts that with AVALONIA_GLX_IGNORE_RENDERER_BLACKLIST=1 and should report render_mode=Glx.
+      # --exit-after counts from Opened; 6000 ms leaves room for the first raster frame of the canvas (about 2 s).
+      - name: App start (xvfb-run, GPU and --software)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          command -v xvfb-run >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri; }
+          dir="$RUNNER_TEMP/app-start"
+          mkdir -p "$dir"
+          start_app() {
+            local name="$1" ignore="$2"; shift 2
+            local report="$dir/start-$name.txt" code=0
+            AVALONIA_GLX_IGNORE_RENDERER_BLACKLIST="$ignore" timeout -k 5 60 xvfb-run -a \
+              dotnet run --project src/PhotoWeaving.App -c Release --no-build -- \
+              --exit-after 6000 --startup-report "$report" "$@" || code=$?
+            echo "--- startup report $name (exit $code)"
+            cat "$report" 2>/dev/null || echo "(no report)"
+            value() { grep -m1 "^$1=" "$report" 2>/dev/null | cut -d= -f2-; }
+            if [ "$code" -ne 0 ] || [ "$(value result)" != ok ]; then
+              echo "::error title=App start ($name, Linux)::exit $code, result=$(value result) $(value error_type): $(value error_message)"
+              return 1
+            fi
+            if [ "$name" = software ] && [ "$(value render_mode)" != Software ]; then
+              echo "::error title=App start ($name, Linux)::--software rendered with $(value render_mode)"
+              return 1
+            fi
+            if [ "$name" = gpu ] && [ "$(value render_mode)" = Software ]; then
+              echo "::warning title=App start ($name, Linux)::GPU requested, rendered with Software (llvmpipe GLX not used), canvas_gpu=$(value canvas_gpu)"
+            elif [ "$name" = gpu ] && [ "$(value canvas_gpu)" != yes ]; then
+              echo "::warning title=App start ($name, Linux)::render_mode=$(value render_mode) but canvas_gpu=$(value canvas_gpu): the canvas did not draw with a GRContext"
+            fi
+            echo "::notice title=App start ($name, Linux)::render_mode=$(value render_mode), canvas_gpu=$(value canvas_gpu), grcontext=$(value grcontext), gl_renderer=$(value gl_renderer), first frame $(value first_frame_ms) ms"
+          }
+          status=0
+          start_app gpu 1 || status=1
+          start_app software 0 --software || status=1
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-linux
+          path: TestResults
+
+  windows:
+    name: build + test (Windows)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore PhotoWeaving.slnx
+      - name: Build
+        run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      - name: Test
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-windows
+          path: TestResults
+
+  # published console Cli.exe started on Windows, export of a generated scene, result read back.
+  windows-cli:
+    name: Cli.exe publish + export (Windows)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish single-file win-x64
+        run: >
+          dotnet publish src/PhotoWeaving.Cli/PhotoWeaving.Cli.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-win-x64
+          path: cli/PhotoWeaving.Cli.exe
+          retention-days: 7
+      - name: version, scene, export, inspect
+        run: |
+          $cli = (Resolve-Path cli/PhotoWeaving.Cli.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'cli'
+          # not named "Cli": PowerShell resolves aliases before functions and "cli" is Clear-Item
+          # an optional leading integer is the expected exit code (Invoke-Cli 6 inspect ...)
+          function Invoke-Cli {
+            $expect = 0
+            $rest = @($args)
+            if ($rest.Count -gt 0 -and $rest[0] -is [int]) { $expect = $rest[0]; $rest = @($rest | Select-Object -Skip 1) }
+            $out = & $cli @rest
+            $code = $LASTEXITCODE
+            $out | Out-Host
+            if ($code -ne $expect) { throw "Cli $($rest -join ' ') exited with $code, expected $expect" }
+            # an expected non-zero code must not become the step's exit code (the runner exits with $LASTEXITCODE)
+            $global:LASTEXITCODE = 0
+            return $out
+          }
+          Invoke-Cli version | Out-Null
+          $project = (Invoke-Cli scene "$work/scene" --size 1200x800 --sources 3 --source-format png --source-alpha | Select-Object -Last 1).Trim()
+          $out = Invoke-Cli export $project --cache "$work/cache" --stats `
+            --target "$work/full.png" `
+            --target "$work/small.jpg" --long-side 600 --profile adobergb --background white `
+            --target "$work/full16.tif" --format tiff16
+          Invoke-Cli inspect "$work/full.png" --width 1200 --height 800 --bits 8 --alpha yes --profile srgb | Out-Null
+          Invoke-Cli inspect "$work/small.jpg" --width 600 --height 400 --bits 8 --alpha no --profile adobergb | Out-Null
+          Invoke-Cli inspect "$work/full16.tif" --width 1200 --height 800 --bits 16 --alpha yes --profile srgb | Out-Null
+          # the check itself must fail on a wrong expectation
+          Invoke-Cli 6 inspect "$work/small.jpg" --width 601 --profile srgb | Out-Null
+          Invoke-Cli 5 export $project --cache "$work/cache" --target "$work/no-background.jpg" | Out-Null
+          $stats = $out | Where-Object { $_ -like 'stats *' } | Select-Object -Last 1
+          "::notice title=Cli.exe export 1200x800::$stats"
+
+  # single-file App.exe published and started on Windows, GPU request and --software, startup report
+  # read back. The runner has no GPU: a Software or WARP render on the
+  # GPU run is a ::warning::, not a failure.
+  windows-app:
+    name: App.exe publish + start (Windows)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      # no InvariantGlobalization: the "pl" UI culture needs ICU
+      - name: Publish single-file win-x64
+        run: >
+          dotnet publish src/PhotoWeaving.App/PhotoWeaving.App.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-win-x64
+          path: app/PhotoWeaving.App.exe
+          retention-days: 7
+      - name: Start App.exe (GPU and --software)
+        run: |
+          $exe = (Resolve-Path app/PhotoWeaving.App.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'app-start'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          # WinExe does not block the console: start it as a process, wait with a limit, read its exit code;
+          # --exit-after counts from Opened, 6000 ms leaves room for the first raster frame of the canvas
+          function Start-App([string]$name, [string[]]$extra) {
+            $report = Join-Path $work "start-$name.txt"
+            $psi = [Diagnostics.ProcessStartInfo]::new($exe)
+            foreach ($a in @('--exit-after', '6000', '--startup-report', $report) + $extra) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardError = $true
+            $p = [Diagnostics.Process]::Start($psi)
+            $stderr = $p.StandardError.ReadToEndAsync()
+            if (-not $p.WaitForExit(60000)) {
+              $p.Kill($true)
+              Write-Host "::error title=App.exe start ($name)::no exit within 60 s"
+              throw "App.exe ($name) did not exit within 60 s"
+            }
+            $p.WaitForExit()
+            $code = $p.ExitCode
+            if ($stderr.Result) { Write-Host "--- stderr $name"; Write-Host $stderr.Result }
+            $kv = @{}
+            if (Test-Path $report) {
+              $text = Get-Content -Raw -Encoding utf8 $report
+              Write-Host "--- startup report $name (exit $code)"
+              Write-Host $text
+              foreach ($line in $text -split "`n") {
+                $k, $v = $line.Split('=', 2)
+                if ($null -ne $v) { $kv[$k] = $v.TrimEnd("`r") }
+              }
+            } else {
+              Write-Host "--- no startup report $name (exit $code)"
+            }
+            if ($code -ne 0 -or $kv['result'] -ne 'ok') {
+              Write-Host "::error title=App.exe start ($name)::exit $code, result=$($kv['result']) $($kv['error_type']): $($kv['error_message'])"
+              throw "App.exe ($name) failed"
+            }
+            Write-Host "::notice title=App.exe start ($name)::render_mode=$($kv['render_mode']), canvas_gpu=$($kv['canvas_gpu']), gl_renderer=$($kv['gl_renderer']), first frame $($kv['first_frame_ms']) ms (since Main $($kv['first_frame_since_main_ms']) ms), single_file=$($kv['single_file']), ui_culture=$($kv['ui_culture'])"
+            return $kv
+          }
+          $gpu = Start-App 'gpu' @()
+          if ($gpu['render_mode'] -eq 'Software') {
+            Write-Host "::warning title=App.exe start (gpu)::GPU requested, rendered with Software (no GPU on the runner; on the laptop this would be a silent CPU fallback), canvas_gpu=$($gpu['canvas_gpu'])"
+          } elseif ($gpu['gl_renderer'] -match 'Basic Render|WARP|SwiftShader') {
+            Write-Host "::warning title=App.exe start (gpu)::render_mode=$($gpu['render_mode']) on a software adapter: $($gpu['gl_renderer']), canvas_gpu=$($gpu['canvas_gpu'])"
+          } elseif ($gpu['canvas_gpu'] -ne 'yes') {
+            Write-Host "::warning title=App.exe start (gpu)::render_mode=$($gpu['render_mode']) but canvas_gpu=$($gpu['canvas_gpu']): the canvas did not draw with a GRContext"
+          }
+          $sw = Start-App 'software' @('--software')
+          if ($sw['render_mode'] -ne 'Software') {
+            Write-Host "::error title=App.exe start (software)::--software rendered with $($sw['render_mode'])"
+            exit 1
+          }
+
+  # export time 108 Mpx (2 sources, JPEG; CI threshold 144 s without Bezier) and 150 Mpx (4 sources,
+  # TIFF 16, must finish). Process RAM is reported only; the threshold is measured on the laptop.
+  windows-measure:
+    name: measure ${{ matrix.name }} (Windows)
+    if: github.event_name == 'pull_request'
+    needs: windows-cli
+    runs-on: windows-latest
+    # no continue-on-error: a crashed or wrong export (150 Mpx must finish) fails the job; the time
+    # threshold stays a ::notice::
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 108 Mpx JPEG
+            mpx: 108
+            sources: 2
+            target: --target out.jpg --background white --quality 90
+            inspect: --bits 8 --alpha no --profile srgb
+            threshold: 144
+          - name: 150 Mpx TIFF 16
+            mpx: 150
+            sources: 4
+            target: --target out.tif --format tiff16
+            inspect: --bits 16 --alpha yes --profile srgb
+            threshold: 0
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-win-x64
+          path: cli
+      - name: Scene, export, inspect
+        env:
+          # budget for the export runs inside the 45 min job (scene and pyramids come first)
+          BUDGET_S: '1800'
+        run: |
+          $cli = (Resolve-Path cli/PhotoWeaving.Cli.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'measure'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          Set-Location $work
+          $job = [Diagnostics.Stopwatch]::StartNew()
+          function Invoke-Cli {
+            $out = & $cli @args
+            $code = $LASTEXITCODE
+            $out | Out-Host
+            if ($code -ne 0) { throw "Cli $($args -join ' ') exited with $code" }
+            return $out
+          }
+          function Stats($out) {
+            $kv = @{}
+            $line = $out | Where-Object { $_ -like 'stats run=*' } | Select-Object -Last 1
+            foreach ($p in $line.Split(' ') | Select-Object -Skip 1) { $k, $v = $p.Split('=', 2); $kv[$k] = $v }
+            return $kv
+          }
+          $title = 'export ${{ matrix.name }}, ${{ matrix.sources }} sources'
+          $project = (Invoke-Cli scene scene --mpx ${{ matrix.mpx }} --sources ${{ matrix.sources }} | Select-Object -Last 1).Trim()
+          $common = @('--cache', "$work/cache", '--cache-limit-gb', '16', '--stats', '--progress')
+          $target = '${{ matrix.target }}'.Split(' ')
+          # fragment first: builds the pyramids and estimates the full export
+          $f = Stats (Invoke-Cli export $project @common @target --fragment 0.05)
+          $estimate = [double]$f.export_s_full_estimate
+          "::notice title=$title (fragment)::5% of the rows: export $($f.export_s) s, extrapolated $estimate s; pyramids and proxies $($f.prepare_s) s; peak RAM $($f.peak_ram_mb) MB"
+          $left = [double]$env:BUDGET_S - $job.Elapsed.TotalSeconds
+          if ($estimate * 1.2 -gt $left) {
+            if (${{ matrix.threshold }} -eq 0) {
+              # the 150 Mpx run checks that the export finishes; a skipped run is not a pass
+              "::error title=$title::full export not run: extrapolated $estimate s exceeds the $([math]::Round($left)) s left"
+              exit 1
+            }
+            "::notice title=$title::full export not run: extrapolated $estimate s exceeds the $([math]::Round($left)) s left; the value above is an EXTRAPOLATION from 5% of the rows"
+            exit 0
+          }
+          $runs = if ($estimate * 3.6 -le $left -and ${{ matrix.threshold }} -gt 0) { 3 } else { 1 }
+          $out = Invoke-Cli export $project @common @target --repeat $runs
+          $s = Stats $out
+          $median = if ($runs -gt 1) { (($out | Where-Object { $_ -like 'stats-median *' }) -split 'export_s=')[1] } else { $s.export_s }
+          Invoke-Cli inspect ($target[1]) ${{ matrix.inspect }} | Out-Null
+          $size = (Get-Item ($target[1])).Length
+          "::notice title=$title::export $median s (median of $runs, full canvas $($s.width)x$($s.height)); peak process RAM $($s.peak_ram_mb) MB (threshold measured on the target laptop); file $([math]::Round($size / 1MB)) MB"
+          if (${{ matrix.threshold }} -gt 0 -and [double]$median -gt ${{ matrix.threshold }}) {
+            # report only; restoring ::warning:: + exit 1 is the stricter variant
+            "::notice title=$title::export $median s above the CI threshold ${{ matrix.threshold }} s"
+          }

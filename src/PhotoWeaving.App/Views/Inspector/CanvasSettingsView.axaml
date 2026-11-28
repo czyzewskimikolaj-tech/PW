@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             xmlns:i="using:PhotoWeaving.App.Views.Inspector"
+             x:Class="PhotoWeaving.App.Views.Inspector.CanvasSettingsView"
+             x:DataType="vm:CanvasSettingsViewModel">
+  <UserControl.Styles>
+    <!-- Shadow clamp warning: 16 DIP hit area, row height of a field, ending where the label margin starts. -->
+    <Style Selector="Border.clamp">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="{DynamicResource Pw.Size.Control}" />
+      <Setter Property="Margin" Value="70,0,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.clamp > PathIcon">
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextError}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Canvas settings, shown without a selection. -->
+  <StackPanel x:Name="CanvasSettingsRoot" Spacing="4">
+    <TextBlock Classes="section" Text="{l:Tr Canvas_Title}" />
+    <TextBlock x:Name="CanvasSummary" Classes="caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="92,*">
+      <TextBlock Classes="label" Text="{l:Tr Canvas_Unit}" />
+      <ComboBox x:Name="CanvasUnitBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Units}"
+                SelectedItem="{Binding SelectedUnit}" AutomationProperties.Name="{l:Tr Canvas_Unit}" />
+    </Grid>
+    <Grid ColumnDefinitions="92,*,28">
+      <TextBlock Classes="label" Text="{l:Tr Canvas_Width}" />
+      <NumericUpDown x:Name="CanvasWidthBox" Grid.Column="1" Value="{Binding WidthValue, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" FormatString="{Binding FormatString}"
+                     Increment="{Binding Increment}" AutomationProperties.Name="{l:Tr Canvas_Width}" />
+      <TextBlock Grid.Column="2" Classes="caption" Text="{Binding UnitSymbol}" VerticalAlignment="Center" Margin="4,0,0,0" />
+    </Grid>
+    <Grid ColumnDefinitions="92,*,28">
+      <TextBlock Classes="label" Text="{l:Tr Canvas_Height}" />
+      <NumericUpDown x:Name="CanvasHeightBox" Grid.Column="1" Value="{Binding HeightValue, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" FormatString="{Binding FormatString}"
+                     Increment="{Binding Increment}" AutomationProperties.Name="{l:Tr Canvas_Height}" />
+      <TextBlock Grid.Column="2" Classes="caption" Text="{Binding UnitSymbol}" VerticalAlignment="Center" Margin="4,0,0,0" />
+    </Grid>
+    <Grid ColumnDefinitions="92,*,28">
+      <TextBlock Classes="label" Text="{l:Tr Canvas_Dpi}" />
+      <NumericUpDown x:Name="CanvasDpiBox" Grid.Column="1" Value="{Binding DpiValue, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" FormatString="0.#" Increment="1"
+                     AutomationProperties.Name="{l:Tr Canvas_Dpi}" />
+    </Grid>
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding LimitsText}" />
+    <TextBlock x:Name="UpscaleWarningText" Classes="caption error" TextWrapping="Wrap" Text="{Binding UpscaleWarning}"
+               IsVisible="{Binding HasUpscaleWarning}" />
+
+    <TextBlock Classes="section" Text="{l:Tr Canvas_BaseSource}" IsVisible="{Binding HasSources}" />
+    <ComboBox x:Name="BaseSourceBox" HorizontalAlignment="Stretch" ItemsSource="{Binding SourceOptions}"
+              SelectedItem="{Binding BaseSource}" IsVisible="{Binding HasSources}"
+              AutomationProperties.Name="{l:Tr Canvas_BaseSource}" />
+    <Button x:Name="UseSourceSizeButton" Content="{l:Tr Canvas_UseSourceSize}" Command="{Binding UseSourceSizeCommand}"
+            IsVisible="{Binding HasSources}" />
+
+    <TextBlock Classes="section" Text="{l:Tr Canvas_Background}" />
+    <ContentControl Content="{Binding Background}" />
+
+    <!-- Project shadow; values are kept while it is off. -->
+    <TextBlock Classes="section" Text="{l:Tr Shadow_Title}" />
+    <StackPanel x:Name="ShadowRoot" Spacing="4" DataContext="{Binding Shadow}" x:DataType="vm:ShadowEditorViewModel">
+      <CheckBox x:Name="ShadowEnabledBox" Content="{l:Tr Shadow_Enabled}" IsChecked="{Binding IsEnabled}" />
+      <!-- Shadow limit: a warning icon at the right edge of the label column of blur and offset, shown only
+           while a caster is limited; its tooltip names the casters and the working share. Fields keep the set value. -->
+      <Panel>
+        <ContentControl x:Name="ShadowBlurField" Content="{Binding Blur}" />
+        <Border x:Name="ShadowBlurClamp" Classes="clamp" IsVisible="{Binding HasClamp}" ToolTip.Tip="{Binding ClampTip}"
+                AutomationProperties.Name="{l:Tr Shadow_ClampWarning}" AutomationProperties.HelpText="{Binding ClampTip}">
+          <PathIcon Data="{StaticResource Pw.Icon.Warning}" />
+        </Border>
+      </Panel>
+      <ContentControl x:Name="ShadowOpacityField" Content="{Binding Opacity}" />
+      <Panel>
+        <ContentControl x:Name="ShadowOffsetXField" Content="{Binding OffsetX}" />
+        <Border x:Name="ShadowOffsetXClamp" Classes="clamp" IsVisible="{Binding HasClamp}" ToolTip.Tip="{Binding ClampTip}"
+                AutomationProperties.Name="{l:Tr Shadow_ClampWarning}" AutomationProperties.HelpText="{Binding ClampTip}">
+          <PathIcon Data="{StaticResource Pw.Icon.Warning}" />
+        </Border>
+      </Panel>
+      <Panel>
+        <ContentControl x:Name="ShadowOffsetYField" Content="{Binding OffsetY}" />
+        <Border x:Name="ShadowOffsetYClamp" Classes="clamp" IsVisible="{Binding HasClamp}" ToolTip.Tip="{Binding ClampTip}"
+                AutomationProperties.Name="{l:Tr Shadow_ClampWarning}" AutomationProperties.HelpText="{Binding ClampTip}">
+          <PathIcon Data="{StaticResource Pw.Icon.Warning}" />
+        </Border>
+      </Panel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

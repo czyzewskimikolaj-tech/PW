@@ -1,0 +1,186 @@
+name: g0
+
+on:
+  push:
+    branches: [g0]
+    # documentation-only commits do not spend Windows minutes
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+env:
+  DOTNET_CLI_UI_LANGUAGE: en
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  publish:
+    name: publish win-x64 (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: spikes/g0/global.json
+      - name: Publish single-file win-x64
+        run: >
+          dotnet publish spikes/g0/G0.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o pub/win
+      - name: Size
+        run: |
+          ls -la pub/win
+          echo "::notice title=G0 publish::G0.exe $(stat -c %s pub/win/G0.exe) bytes, single file from ubuntu-latest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: g0-win-x64
+          path: pub/win/G0.exe
+          if-no-files-found: error
+
+  linux-selftest:
+    name: selftest (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: spikes/g0/global.json
+      - name: Build linux-x64
+        run: dotnet publish spikes/g0/G0.csproj -c Release -r linux-x64 --self-contained false -o pub/linux
+      - name: Selftest
+        run: pub/linux/G0 --selftest --out out/linux
+      - name: Show JSON
+        if: always()
+        run: cat out/linux/*.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g0-linux-selftest
+          path: out/linux
+
+  windows-selftest:
+    name: selftest + compare (Windows)
+    needs: [publish, linux-selftest]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: g0-win-x64
+          path: app
+      - uses: actions/download-artifact@v4
+        with:
+          name: g0-linux-selftest
+          path: out/linux
+      - name: Selftest
+        run: ./app/G0.exe --selftest --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare CPU patterns with Linux
+        run: ./app/G0.exe --compare out/linux out/win --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Show JSON
+        if: always()
+        run: Get-ChildItem out/win/*.json | ForEach-Object { "== $($_.Name)"; Get-Content $_ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g0-windows-selftest
+          path: out/win/*.json
+
+  windows-smoke:
+    name: startup + window smoke (Windows)
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: g0-win-x64
+          path: app
+      - name: Startup (first and second start)
+        run: |
+          foreach ($i in 1, 2) {
+            $t = Measure-Command { ./app/G0.exe --startup --out out/win | Out-Host }
+            "::notice title=G0 start $i::wall $([math]::Round($t.TotalMilliseconds)) ms (process start to exit, includes native extraction on first start)"
+          }
+      - name: Bench 2 sets, software renderer (smoke, no threshold)
+        timeout-minutes: 5
+        run: ./app/G0.exe --bench 2 --software --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Bench 2 sets, software, all bench switches (smoke, no threshold)
+        timeout-minutes: 5
+        run: ./app/G0.exe --bench 2 --software --opaque --fill --motion-scale 0.7 --bez-dirty --bez-half --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Show JSON
+        if: always()
+        run: Get-ChildItem out/win/*.json | ForEach-Object { "== $($_.Name)"; Get-Content $_ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g0-windows-smoke
+          path: out/win/*.json
+
+  windows-write150:
+    name: write150 ${{ matrix.format }} (Windows)
+    # temporarily off
+    if: false
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [jpeg, png, webp, webp-lossless, tiff8, tiff16]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: g0-win-x64
+          path: app
+      - name: Write 150 Mpx
+        run: ./app/G0.exe --write150 ${{ matrix.format }} --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Show JSON
+        if: always()
+        run: Get-ChildItem out/win/*.json | ForEach-Object { "== $($_.Name)"; Get-Content $_ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g0-windows-write150-${{ matrix.format }}
+          path: out/win/*.json
+
+  windows-write108:
+    name: write108 jpeg (Windows)
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: g0-win-x64
+          path: app
+      - name: Write 108 Mpx JPEG, 2 sets + 2 sources + 4 Bezier strips
+        run: ./app/G0.exe --write108 --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Write 108 Mpx JPEG, 2 sets + 2 sources, no Bezier strips
+        run: ./app/G0.exe --write108 --nobez --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Write 108 Mpx JPEG, 4 Bezier strips, per-tile shader variant
+        run: ./app/G0.exe --write108 --tile-shader --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Write 108 Mpx JPEG, 4 Bezier strips, per-tile shader variant, opaque sources
+        run: ./app/G0.exe --write108 --tile-shader --opaque --out out/win; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Show JSON
+        if: always()
+        run: Get-ChildItem out/win/*.json | ForEach-Object { "== $($_.Name)"; Get-Content $_ }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g0-windows-write108
+          path: out/win/*.json

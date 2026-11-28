@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             x:Class="PhotoWeaving.App.Views.Sources.SourcesView"
+             x:DataType="vm:SourcesViewModel">
+  <!-- Sources section of the left panel. -->
+  <DockPanel x:Name="SourcesRoot">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,4">
+      <TextBlock Classes="section" Text="{l:Tr Sources_Title}" VerticalAlignment="Center" />
+      <TextBlock x:Name="CountText" Grid.Column="1" Classes="caption" Text="{Binding CountText}"
+                 VerticalAlignment="Center" Margin="0,0,8,0" />
+      <Button x:Name="AddButton" Grid.Column="2" Content="{l:Tr Sources_Add}" Command="{Binding ImportCommand}"
+              ToolTip.Tip="{l:Tr Sources_Add_Tip}" />
+    </Grid>
+    <TextBlock x:Name="LimitText" DockPanel.Dock="Bottom" Classes="caption" TextWrapping="Wrap" Margin="0,4,0,0"
+               Text="{Binding LimitText}" IsVisible="{Binding !CanImport}" />
+    <TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap"
+               Text="{l:Tr Sources_Empty}" IsVisible="{Binding IsEmpty}" />
+    <ListBox x:Name="SourceList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.KeyBindings>
+        <KeyBinding Gesture="Delete" Command="{Binding RemoveSelectedCommand}" />
+      </ListBox.KeyBindings>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:SourceItemViewModel">
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+            <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1" Grid.RowSpan="2" Content="{l:Tr Sources_Remove}" Command="{Binding RemoveCommand}"
+                    VerticalAlignment="Center" Margin="4,0,0,0" />
+            <TextBlock Grid.Row="1" Classes="caption" Classes.error="{Binding IsError}" Text="{Binding StateText}"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DetailText}" />
+            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" TextWrapping="Wrap"
+                       Text="{Binding DetailText}" IsVisible="{Binding IsError}" />
+            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="4">
+              <Button Content="{l:Tr Source_Relink}" Command="{Binding RelinkCommand}" IsVisible="{Binding CanRelink}"
+                      Margin="0,4,0,0" />
+              <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasWarning}" Margin="0,4,0,0">
+                <TextBlock Classes="caption error" TextWrapping="Wrap" Text="{Binding WarningText}" />
+                <Button Grid.Column="1" Content="{l:Tr Source_AcknowledgeWarning}"
+                        Command="{Binding AcknowledgeWarningCommand}" VerticalAlignment="Top" Margin="4,0,0,0" />
+              </Grid>
+            </StackPanel>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

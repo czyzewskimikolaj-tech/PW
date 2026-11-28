@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PhotoWeaving.App.Views.Sets.LeftPanelView">
+  <!-- Left panel content: sources above at their content height, sets below take the rest. -->
+  <Grid x:Name="LeftPanelRoot" RowDefinitions="Auto,Auto,*" Margin="{DynamicResource Pw.Padding.Panel}">
+    <ContentControl x:Name="SourcesSlot" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Rectangle Grid.Row="1" Height="1" Margin="0,7,0,8" Fill="{DynamicResource Pw.Brush.Divider}" />
+    <ContentControl x:Name="SetsSlot" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </Grid>
+</UserControl>

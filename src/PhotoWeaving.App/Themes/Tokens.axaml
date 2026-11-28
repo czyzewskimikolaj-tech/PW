@@ -1,0 +1,102 @@
+<!-- Design tokens. Consume with DynamicResource; keys are stable API. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Typeface: Inter 4.1 (SIL OFL 1.1), bundled in Assets/Fonts. -->
+  <FontFamily x:Key="Pw.Font.Ui">avares://PhotoWeaving.App/Assets/Fonts#Inter</FontFamily>
+
+  <!-- Type scale (px at 100 %). -->
+  <x:Double x:Key="Pw.FontSize.Caption">11</x:Double>
+  <x:Double x:Key="Pw.FontSize.Body">12</x:Double>
+  <x:Double x:Key="Pw.FontSize.Title">14</x:Double>
+
+  <!-- Surfaces: neutral dark grey, darkest around the canvas. -->
+  <Color x:Key="Pw.Color.Canvas">#181818</Color>
+  <Color x:Key="Pw.Color.Window">#1F1F1F</Color>
+  <Color x:Key="Pw.Color.Panel">#262626</Color>
+  <Color x:Key="Pw.Color.Control">#333333</Color>
+  <Color x:Key="Pw.Color.ControlHover">#3D3D3D</Color>
+  <Color x:Key="Pw.Color.ControlPressed">#474747</Color>
+  <Color x:Key="Pw.Color.Field">#1C1C1C</Color>
+  <Color x:Key="Pw.Color.FieldHover">#191919</Color>
+  <Color x:Key="Pw.Color.Overlay">#2B2B2B</Color>
+  <Color x:Key="Pw.Color.Selected">#2A3D5C</Color>
+  <Color x:Key="Pw.Color.SelectedHover">#30466A</Color>
+  <Color x:Key="Pw.Color.CheckerLight">#3A3A3A</Color>
+  <Color x:Key="Pw.Color.CheckerDark">#2E2E2E</Color>
+
+  <!-- Lines. -->
+  <Color x:Key="Pw.Color.Divider">#141414</Color>
+  <Color x:Key="Pw.Color.BorderControl">#3F3F3F</Color>
+  <!-- Field borders >= 3:1 against Panel (WCAG 1.4.11): #707070 = 3.06:1 (#6A6A6A is only 2.80:1). -->
+  <Color x:Key="Pw.Color.BorderField">#707070</Color>
+  <Color x:Key="Pw.Color.BorderStrong">#5A5A5A</Color>
+
+  <!-- Text. -->
+  <Color x:Key="Pw.Color.TextPrimary">#E6E6E6</Color>
+  <Color x:Key="Pw.Color.TextSecondary">#A8A8A8</Color>
+  <Color x:Key="Pw.Color.TextDisabled">#6E6E6E</Color>
+  <Color x:Key="Pw.Color.TextOnAccent">#FFFFFF</Color>
+  <Color x:Key="Pw.Color.TextError">#FF7A7A</Color>
+
+  <!-- The single accent: Accent for text, icons, focus and value fills on dark; AccentFill behind white text. -->
+  <Color x:Key="Pw.Color.Accent">#5B9BFF</Color>
+  <Color x:Key="Pw.Color.AccentFill">#2F6FD6</Color>
+  <Color x:Key="Pw.Color.AccentFillHover">#2B67C9</Color>
+  <Color x:Key="Pw.Color.AccentFillPressed">#275EB8</Color>
+
+  <SolidColorBrush x:Key="Pw.Brush.Canvas" Color="{StaticResource Pw.Color.Canvas}" />
+  <SolidColorBrush x:Key="Pw.Brush.Window" Color="{StaticResource Pw.Color.Window}" />
+  <SolidColorBrush x:Key="Pw.Brush.Panel" Color="{StaticResource Pw.Color.Panel}" />
+  <SolidColorBrush x:Key="Pw.Brush.Control" Color="{StaticResource Pw.Color.Control}" />
+  <SolidColorBrush x:Key="Pw.Brush.ControlHover" Color="{StaticResource Pw.Color.ControlHover}" />
+  <SolidColorBrush x:Key="Pw.Brush.ControlPressed" Color="{StaticResource Pw.Color.ControlPressed}" />
+  <SolidColorBrush x:Key="Pw.Brush.Field" Color="{StaticResource Pw.Color.Field}" />
+  <SolidColorBrush x:Key="Pw.Brush.FieldHover" Color="{StaticResource Pw.Color.FieldHover}" />
+  <SolidColorBrush x:Key="Pw.Brush.Overlay" Color="{StaticResource Pw.Color.Overlay}" />
+  <SolidColorBrush x:Key="Pw.Brush.Selected" Color="{StaticResource Pw.Color.Selected}" />
+  <SolidColorBrush x:Key="Pw.Brush.SelectedHover" Color="{StaticResource Pw.Color.SelectedHover}" />
+  <SolidColorBrush x:Key="Pw.Brush.CheckerLight" Color="{StaticResource Pw.Color.CheckerLight}" />
+  <SolidColorBrush x:Key="Pw.Brush.CheckerDark" Color="{StaticResource Pw.Color.CheckerDark}" />
+  <SolidColorBrush x:Key="Pw.Brush.Divider" Color="{StaticResource Pw.Color.Divider}" />
+  <SolidColorBrush x:Key="Pw.Brush.BorderControl" Color="{StaticResource Pw.Color.BorderControl}" />
+  <SolidColorBrush x:Key="Pw.Brush.BorderField" Color="{StaticResource Pw.Color.BorderField}" />
+  <SolidColorBrush x:Key="Pw.Brush.BorderStrong" Color="{StaticResource Pw.Color.BorderStrong}" />
+  <SolidColorBrush x:Key="Pw.Brush.TextPrimary" Color="{StaticResource Pw.Color.TextPrimary}" />
+  <SolidColorBrush x:Key="Pw.Brush.TextSecondary" Color="{StaticResource Pw.Color.TextSecondary}" />
+  <SolidColorBrush x:Key="Pw.Brush.TextDisabled" Color="{StaticResource Pw.Color.TextDisabled}" />
+  <SolidColorBrush x:Key="Pw.Brush.TextOnAccent" Color="{StaticResource Pw.Color.TextOnAccent}" />
+  <SolidColorBrush x:Key="Pw.Brush.TextError" Color="{StaticResource Pw.Color.TextError}" />
+  <SolidColorBrush x:Key="Pw.Brush.Accent" Color="{StaticResource Pw.Color.Accent}" />
+  <SolidColorBrush x:Key="Pw.Brush.AccentFill" Color="{StaticResource Pw.Color.AccentFill}" />
+  <SolidColorBrush x:Key="Pw.Brush.AccentFillHover" Color="{StaticResource Pw.Color.AccentFillHover}" />
+  <SolidColorBrush x:Key="Pw.Brush.AccentFillPressed" Color="{StaticResource Pw.Color.AccentFillPressed}" />
+
+  <!-- Density. Heights in px at 100 %; panel widths for 1366x768 and for >= 1920 px wide windows. -->
+  <x:Double x:Key="Pw.Size.Control">24</x:Double>
+  <x:Double x:Key="Pw.Size.ToolButton">28</x:Double>
+  <x:Double x:Key="Pw.Size.IconButton">22</x:Double>
+  <x:Double x:Key="Pw.Size.Icon">16</x:Double>
+  <x:Double x:Key="Pw.Size.TopBar">36</x:Double>
+  <x:Double x:Key="Pw.Size.StatusBar">22</x:Double>
+  <x:Double x:Key="Pw.Size.PanelHeader">28</x:Double>
+  <x:Double x:Key="Pw.Size.ListRow">28</x:Double>
+  <x:Double x:Key="Pw.Size.PanelLeft">208</x:Double>
+  <x:Double x:Key="Pw.Size.PanelRight">248</x:Double>
+  <x:Double x:Key="Pw.Size.PanelLeftWide">260</x:Double>
+  <x:Double x:Key="Pw.Size.PanelRightWide">300</x:Double>
+  <x:Double x:Key="Pw.Size.FieldLabel">92</x:Double>
+
+  <!-- Spacing on a 4 px grid. -->
+  <x:Double x:Key="Pw.Space.1">4</x:Double>
+  <x:Double x:Key="Pw.Space.2">8</x:Double>
+  <x:Double x:Key="Pw.Space.3">12</x:Double>
+  <x:Double x:Key="Pw.Space.4">16</x:Double>
+  <Thickness x:Key="Pw.Padding.Panel">8,8,8,8</Thickness>
+  <Thickness x:Key="Pw.Padding.PanelHeader">8,0,4,0</Thickness>
+  <Thickness x:Key="Pw.Padding.Section">0,12,0,4</Thickness>
+  <Thickness x:Key="Pw.Padding.StatusBar">8,0,8,0</Thickness>
+  <CornerRadius x:Key="Pw.Radius.Control">3</CornerRadius>
+  <CornerRadius x:Key="Pw.Radius.Overlay">4</CornerRadius>
+  <Thickness x:Key="Pw.Thickness.Focus">2</Thickness>
+</ResourceDictionary>

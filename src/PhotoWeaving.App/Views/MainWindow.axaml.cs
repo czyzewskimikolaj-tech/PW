@@ -1,0 +1,362 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using PhotoWeaving.App.CanvasView;
+using PhotoWeaving.App.Localization;
+using PhotoWeaving.App.ViewModels;
+using PhotoWeaving.App.Views.Inspector;
+using PhotoWeaving.App.Views.Sets;
+using PhotoWeaving.App.Views.Sources;
+
+namespace PhotoWeaving.App.Views;
+
+public partial class MainWindow : Window
+{
+    /// <summary>Smallest client size in DIP; covers the smallest tested layout (1920×1080 at 150%, maximised).</summary>
+    public static readonly Size MinimumClientSize = new(1280, 640);
+
+    /// <summary>From this client width (DIP) panels use the wide sizes (class <c>wide</c>).</summary>
+    public const double WidePanelsFromWidth = 1680;
+
+    private bool _leftPanelOpen = true;
+    private bool _rightPanelOpen = true;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        MinWidth = MinimumClientSize.Width;
+        MinHeight = MinimumClientSize.Height;
+        SyncLanguageChecks();
+        SyncPanels();
+        Localizer.Instance.CultureChanged += OnCultureChanged;
+        Closed += (_, _) => Localizer.Instance.CultureChanged -= OnCultureChanged;
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnToolKeyDown, RoutingStrategies.Bubble);
+        UpdatePanelWidthClass(ClientSize.Width);
+        AddViewShortcuts();
+        PreviewCanvas.ViewModel.PropertyChanged += (_, _) => UpdatePendingStatus();
+    }
+
+    /// <summary>View → Fit view (Ctrl+0, also on the numeric keypad).</summary>
+    public static readonly KeyGesture FitViewGesture = new(Key.D0, KeyModifiers.Control);
+
+    /// <summary>View → 100 % (Ctrl+1, also on the numeric keypad).</summary>
+    public static readonly KeyGesture ActualSizeGesture = new(Key.D1, KeyModifiers.Control);
+
+    private void AddViewShortcuts()
+    {
+        var fit = new RelayCommand(() => PreviewCanvas.FitView());
+        var actual = new RelayCommand(() => PreviewCanvas.ActualSize());
+        ViewFitItem.InputGesture = FitViewGesture;
+        ViewActualSizeItem.InputGesture = ActualSizeGesture;
+        AddShortcut(FitViewGesture.Key, FitViewGesture.KeyModifiers, fit);
+        AddShortcut(Key.NumPad0, KeyModifiers.Control, fit);
+        AddShortcut(ActualSizeGesture.Key, ActualSizeGesture.KeyModifiers, actual);
+        AddShortcut(Key.NumPad1, KeyModifiers.Control, actual);
+    }
+
+    private void OnFitViewClick(object? sender, RoutedEventArgs e) => PreviewCanvas.FitView();
+
+    private void OnActualSizeClick(object? sender, RoutedEventArgs e) => PreviewCanvas.ActualSize();
+
+    /// <summary>Zoom and canvas size come from the canvas once a project feeds it; without one they stay "—".</summary>
+    private void UpdateCanvasStatus()
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        bool hasCanvas = canvas.CanvasWidthPx > 0;
+        ZoomValue.Text = hasCanvas ? canvas.ZoomText : Localizer.Instance["Status_NoValue"];
+        CanvasSizeValue.Text = hasCanvas ? canvas.CanvasSizeText : Localizer.Instance["Status_NoValue"];
+    }
+
+    private void UpdatePendingStatus()
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        PendingValue.Text = canvas.PendingText;
+        PendingValue.IsVisible = canvas.IsComputing;
+        PendingSeparator.IsVisible = canvas.IsComputing;
+    }
+
+    public bool LeftPanelOpen
+    {
+        get => _leftPanelOpen;
+        set { _leftPanelOpen = value; SyncPanels(); }
+    }
+
+    public bool RightPanelOpen
+    {
+        get => _rightPanelOpen;
+        set { _rightPanelOpen = value; SyncPanels(); }
+    }
+
+    /// <summary>Tab: hides both panels when any is open, otherwise shows both.</summary>
+    public void TogglePanels()
+    {
+        bool show = !_leftPanelOpen && !_rightPanelOpen;
+        _leftPanelOpen = show;
+        _rightPanelOpen = show;
+        SyncPanels();
+    }
+
+    private void SyncPanels()
+    {
+        LeftPanelArea.IsVisible = _leftPanelOpen;
+        RightPanelArea.IsVisible = _rightPanelOpen;
+        LeftPanelToggle.IsChecked = _leftPanelOpen;
+        RightPanelToggle.IsChecked = _rightPanelOpen;
+        ViewLeftPanelItem.IsChecked = _leftPanelOpen;
+        ViewRightPanelItem.IsChecked = _rightPanelOpen;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ClientSizeProperty) UpdatePanelWidthClass(ClientSize.Width);
+    }
+
+    private void UpdatePanelWidthClass(double clientWidth)
+    {
+        if (LeftPanelArea is null) return; // ClientSize is first set by the base constructor
+        bool wide = clientWidth >= WidePanelsFromWidth;
+        LeftPanelArea.Classes.Set("wide", wide);
+        RightPanelArea.Classes.Set("wide", wide);
+    }
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab || e.KeyModifiers != KeyModifiers.None) return;
+        // Inside text input (also the text box of a NumericUpDown) Tab keeps moving the focus.
+        if (FocusManager?.GetFocusedElement() is TextBox) return;
+        TogglePanels();
+        e.Handled = true;
+    }
+
+    private void OnCultureChanged(object? sender, EventArgs e) => SyncLanguageChecks();
+
+    private void SyncLanguageChecks()
+    {
+        var culture = Localizer.Instance.Culture;
+        LanguageEnglishItem.IsChecked = Equals(culture, Localizer.English);
+        LanguagePolishItem.IsChecked = Equals(culture, Localizer.Polish);
+    }
+
+    private void OnEnglishClick(object? sender, RoutedEventArgs e) => Localizer.Instance.SetCulture(Localizer.English);
+
+    private void OnPolishClick(object? sender, RoutedEventArgs e) => Localizer.Instance.SetCulture(Localizer.Polish);
+
+    private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Select tool shortcut.</summary>
+    public const Key SelectToolKey = Key.V;
+
+    /// <summary>Curve tool shortcut.</summary>
+    public const Key CurveToolKey = Key.P;
+
+    /// <summary>Brush tool shortcut.</summary>
+    public const Key BrushToolKey = Key.B;
+
+    /// <summary>Swaps the brush mode „góra”/„dół” while the Brush tool is active.</summary>
+    public const Key BrushModeKey = Key.X;
+
+    /// <summary>Canvas tool choice of the attached project; null without a project (Select only).</summary>
+    public CanvasToolsViewModel? Tools { get; private set; }
+
+    /// <summary>Curve tool of the attached project; null without a project.</summary>
+    public CurveTool? CurveTool { get; private set; }
+
+    /// <summary>Brush tool of the attached project; null without a project.</summary>
+    public BrushTool? BrushTool { get; private set; }
+
+    private SourceTransformTool? _selectTool;
+
+    private void OnSelectToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tools is not null) Tools.Active = CanvasToolKind.Select;
+        SyncTools();
+    }
+
+    private void OnCurveToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tools is not null) Tools.Active = CanvasToolKind.Curve;
+        SyncTools();
+    }
+
+    private void OnBrushToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tools is not null) Tools.Active = CanvasToolKind.Brush;
+        SyncTools();
+    }
+
+    /// <summary>Tool buttons and the active canvas tool follow <see cref="Tools"/>.</summary>
+    private void SyncTools()
+    {
+        var active = Tools?.Active ?? CanvasToolKind.Select;
+        SelectToolButton.IsChecked = active == CanvasToolKind.Select;
+        CurveToolButton.IsChecked = active == CanvasToolKind.Curve;
+        BrushToolButton.IsChecked = active == CanvasToolKind.Brush;
+        if (Tools is null) return;
+        CurveToolButton.IsEnabled = Tools.CanUseCurve;
+        BrushToolButton.IsEnabled = Tools.CanUseBrush;
+        if (active != CanvasToolKind.Curve && CurveTool is { IsDrawing: true }) CurveTool.Cancel();
+        PreviewCanvas.Tool = active switch
+        {
+            CanvasToolKind.Curve => CurveTool,
+            CanvasToolKind.Brush => BrushTool,
+            _ => _selectTool,
+        };
+    }
+
+    /// <summary>V, P and B switch the canvas tool, X swaps the brush mode; not while typing in a text field.</summary>
+    private void OnToolKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || Tools is null || Panels is null || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Key is not (SelectToolKey or CurveToolKey or BrushToolKey or BrushModeKey)) return;
+        if (FocusManager?.GetFocusedElement() is TextBox) return;
+        if (e.Key == BrushModeKey)
+        {
+            if (!Tools.IsBrushActive) return;
+            Panels.Overrides.ToggleMode();
+        }
+        else
+        {
+            Tools.Active = e.Key switch
+            {
+                CurveToolKey => CanvasToolKind.Curve,
+                BrushToolKey => CanvasToolKind.Brush,
+                _ => CanvasToolKind.Select,
+            };
+            SyncTools();
+        }
+        e.Handled = true;
+    }
+
+    private void OnLeftPanelToggleClick(object? sender, RoutedEventArgs e) => LeftPanelOpen = LeftPanelToggle.IsChecked == true;
+
+    private void OnRightPanelToggleClick(object? sender, RoutedEventArgs e) => RightPanelOpen = RightPanelToggle.IsChecked == true;
+
+    private void OnLeftPanelMenuClick(object? sender, RoutedEventArgs e) => LeftPanelOpen = !_leftPanelOpen;
+
+    private void OnRightPanelMenuClick(object? sender, RoutedEventArgs e) => RightPanelOpen = !_rightPanelOpen;
+
+    private void OnTogglePanelsClick(object? sender, RoutedEventArgs e) => TogglePanels();
+
+    private void OnLeftPanelCollapseClick(object? sender, RoutedEventArgs e) => LeftPanelOpen = false;
+
+    private void OnRightPanelCollapseClick(object? sender, RoutedEventArgs e) => RightPanelOpen = false;
+
+    // ---- project view model ----
+
+    private bool _closeConfirmed;
+
+    /// <summary>The open document; null for a window shown without a project (layout tests).</summary>
+    public ProjectViewModel? Project { get; private set; }
+
+    /// <summary>Set list and selection panel of the attached project; null without a project.</summary>
+    public PanelsViewModel? Panels { get; private set; }
+
+    /// <summary>Scene of the canvas built from the attached project and its proxies; null without a project.</summary>
+    public ProjectCanvasScene? CanvasScene { get; private set; }
+
+    /// <summary>
+    /// Connects the document: window title, the canvas scene and its Select tool, zoom and canvas size in the status bar, sources and sets in the left panel slot, the selection panel in the right one, cache usage in the status bar, File/Edit menu commands, shortcuts
+    /// (Ctrl+N/O/S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) and the question about unsaved changes on close.
+    /// </summary>
+    public void AttachProject(ProjectViewModel project)
+    {
+        Project = project;
+        DataContext = project;
+        Bind(TitleProperty, project.ObserveProperty(nameof(ProjectViewModel.Title), () => project.Title));
+        Panels = new PanelsViewModel(project);
+        LeftPanelSlot.Content = new LeftPanelView(
+            new SourcesView { DataContext = project.Sources },
+            new StripSetsView { DataContext = Panels.Sets });
+        RightPanelSlot.Content = new InspectorView { DataContext = Panels };
+        Closed += (_, _) => Panels?.Dispose();
+        CanvasScene = new ProjectCanvasScene(project);
+        PreviewCanvas.Scene = CanvasScene;
+        _selectTool = new SourceTransformTool(project, Panels, PreviewCanvas);
+        CurveTool = new CurveTool(project, Panels, PreviewCanvas, new SelectionCurveTargets(project, Panels));
+        BrushTool = new BrushTool(project, Panels, PreviewCanvas, CanvasScene);
+        Tools = new CanvasToolsViewModel(project, Panels);
+        Tools.PropertyChanged += (_, _) => SyncTools();
+        CurveToolButton.ClearValue(ToolTip.TipProperty); // drop the "not available" resource binding, the tools follow the selection
+        CurveToolButton.Bind(ToolTip.TipProperty, Tools.ObserveProperty(nameof(CanvasToolsViewModel.CurveTip), () => Tools.CurveTip));
+        BrushToolButton.ClearValue(ToolTip.TipProperty);
+        BrushToolButton.Bind(ToolTip.TipProperty, Tools.ObserveProperty(nameof(CanvasToolsViewModel.BrushTip), () => Tools.BrushTip));
+        SyncTools();
+        Closed += (_, _) =>
+        {
+            PreviewCanvas.Tool = null;
+            _selectTool?.Dispose();
+            CurveTool?.Dispose();
+            BrushTool?.Dispose();
+            Tools?.Dispose();
+        };
+        ZoomValue.ClearValue(TextBlock.TextProperty); // drop the "—" resource binding, the canvas sets the text now
+        CanvasSizeValue.ClearValue(TextBlock.TextProperty);
+        PreviewCanvas.ViewModel.PropertyChanged += (_, _) => UpdateCanvasStatus();
+        UpdateCanvasStatus();
+        Closed += (_, _) => CanvasScene?.Dispose();
+        CacheValue.Bind(TextBlock.TextProperty,
+            project.Sources.ObserveProperty(nameof(SourcesViewModel.CacheUsageText), () => project.Sources.CacheUsageText));
+        var newCommand = new EntryCommittingCommand(this, project.NewCommand);
+        var open = new EntryCommittingCommand(this, project.OpenCommand);
+        var save = new EntryCommittingCommand(this, project.SaveCommand);
+        var saveAs = new EntryCommittingCommand(this, project.SaveAsCommand);
+        var undo = new EntryCommittingCommand(this, project.UndoCommand);
+        var redo = new EntryCommittingCommand(this, project.RedoCommand);
+        FileNewItem.Command = newCommand;
+        FileOpenItem.Command = open;
+        FileSaveItem.Command = save;
+        FileSaveAsItem.Command = saveAs;
+        EditUndoItem.Command = undo;
+        EditRedoItem.Command = redo;
+        AddShortcut(Key.N, KeyModifiers.Control, newCommand);
+        AddShortcut(Key.O, KeyModifiers.Control, open);
+        AddShortcut(Key.S, KeyModifiers.Control, save);
+        AddShortcut(Key.S, KeyModifiers.Control | KeyModifiers.Shift, saveAs);
+        AddShortcut(Key.Z, KeyModifiers.Control, undo);
+        AddShortcut(Key.Y, KeyModifiers.Control, redo);
+        AddShortcut(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, redo);
+        Panels.SelectionChanging += (_, _) => EntryCommit.CommitFocused(this);
+        Closing += OnClosingProject;
+    }
+
+    /// <summary>
+    /// Project command of the File and Edit menus and their shortcuts (R4a-1): commits the entry field with the focus
+    /// first, so Save, Save as, New, Open, Undo and Redo act on a document that already holds the typed value. Can run
+    /// while an uncommitted entry is shown even when <see cref="Inner"/> cannot (Ctrl+Z after the first typed entry).
+    /// </summary>
+    internal sealed class EntryCommittingCommand(TopLevel root, System.Windows.Input.ICommand inner) : System.Windows.Input.ICommand
+    {
+        public System.Windows.Input.ICommand Inner { get; } = inner;
+
+        public event EventHandler? CanExecuteChanged
+        {
+            add => Inner.CanExecuteChanged += value;
+            remove => Inner.CanExecuteChanged -= value;
+        }
+
+        public bool CanExecute(object? parameter) => Inner.CanExecute(parameter) || EntryCommit.HasPendingEntry(root);
+
+        public void Execute(object? parameter)
+        {
+            EntryCommit.CommitFocused(root);
+            if (Inner.CanExecute(parameter)) Inner.Execute(parameter);
+        }
+    }
+
+    private void AddShortcut(Key key, KeyModifiers modifiers, System.Windows.Input.ICommand command) =>
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, modifiers), Command = command });
+
+    private async void OnClosingProject(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closeConfirmed || Project is null) return;
+        EntryCommit.CommitFocused(this); // R4a-1: a typed entry counts as an unsaved change
+        if (Project.TryCloseWithoutQuestion()) return;
+        e.Cancel = true;
+        if (!await Project.ConfirmCloseAsync()) return;
+        _closeConfirmed = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(Close);
+    }
+}

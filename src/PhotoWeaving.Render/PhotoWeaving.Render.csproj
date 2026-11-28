@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Render: SkSL shader, data textures, tile render on GPU and CPU.
+       No UI and no NetVips: enforced by tests/PhotoWeaving.Render.Tests/ArchitectureTests.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>PhotoWeaving.Render</RootNamespace>
+    <AssemblyName>PhotoWeaving.Render</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 3.119.x, not 4.x: Avalonia.Skia 12.2 requires 3.119.4 (validated in spikes/g0). -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoWeaving.Render.Tests" />
+  </ItemGroup>
+</Project>

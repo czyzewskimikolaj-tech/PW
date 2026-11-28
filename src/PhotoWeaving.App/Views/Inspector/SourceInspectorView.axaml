@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             x:Class="PhotoWeaving.App.Views.Inspector.SourceInspectorView"
+             x:DataType="vm:SourceInspectorViewModel">
+  <!-- Placement of the selected source under the strips. -->
+  <StackPanel x:Name="SourceInspectorRoot" Spacing="4">
+    <TextBlock x:Name="SourceTitle" Classes="section" Text="{Binding Title}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr SourceInspector_Hint}" />
+    <ContentControl x:Name="SourceXField" Content="{Binding X}" />
+    <ContentControl x:Name="SourceYField" Content="{Binding Y}" />
+    <ContentControl x:Name="SourceScaleField" Content="{Binding Scale}" />
+    <TextBlock x:Name="SourceUpscaledText" Classes="caption error" TextWrapping="Wrap" Text="{l:Tr SourceInspector_Upscaled}"
+               IsVisible="{Binding IsUpscaled}" />
+    <ContentControl x:Name="SourceRotationField" Content="{Binding Rotation}" />
+    <Grid ColumnDefinitions="*,4,*" RowDefinitions="Auto,4,Auto" Margin="0,4,0,0">
+      <Button x:Name="FillButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Content="{l:Tr SourceInspector_Fill}" ToolTip.Tip="{l:Tr SourceInspector_Fill_Tip}" Command="{Binding FillCommand}" />
+      <Button x:Name="FitButton" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Content="{l:Tr SourceInspector_Fit}" ToolTip.Tip="{l:Tr SourceInspector_Fit_Tip}" Command="{Binding FitCommand}" />
+      <Button x:Name="ResetButton" Grid.Row="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Content="{l:Tr SourceInspector_Reset}" ToolTip.Tip="{l:Tr SourceInspector_Reset_Tip}" Command="{Binding ResetCommand}" />
+    </Grid>
+  </StackPanel>
+</UserControl>

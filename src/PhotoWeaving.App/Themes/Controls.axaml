@@ -1,0 +1,352 @@
+<!-- Theme entry point: Fluent (compact, retinted dark palette) + token overrides + Pw class styles.
+     Include once in Application.Styles instead of a bare FluentTheme; requires RequestedThemeVariant="Dark". -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://PhotoWeaving.App/Themes/Tokens.axaml" />
+        <ResourceInclude Source="avares://PhotoWeaving.App/Themes/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- Typography and density for Fluent control themes. -->
+      <FontFamily x:Key="ContentControlThemeFontFamily">avares://PhotoWeaving.App/Assets/Fonts#Inter</FontFamily>
+      <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
+      <x:Double x:Key="ToolTipContentThemeFontSize">12</x:Double>
+      <CornerRadius x:Key="ControlCornerRadius">3</CornerRadius>
+      <CornerRadius x:Key="OverlayCornerRadius">4</CornerRadius>
+      <Thickness x:Key="ButtonPadding">8,3,8,4</Thickness>
+      <x:Double x:Key="TextControlThemeMinHeight">24</x:Double>
+      <x:Double x:Key="TextControlThemeMinWidth">40</x:Double>
+      <Thickness x:Key="TextControlThemePadding">6,3,6,3</Thickness>
+      <x:Double x:Key="ComboBoxMinHeight">24</x:Double>
+      <Thickness x:Key="ComboBoxPadding">8,2,0,3</Thickness>
+      <Thickness x:Key="ComboBoxItemThemePadding">8,4,8,5</Thickness>
+      <x:Double x:Key="CheckBoxMinHeight">24</x:Double>
+      <x:Double x:Key="RadioButtonMinHeight">24</x:Double>
+      <Thickness x:Key="ListBoxItemPadding">8,5,8,6</Thickness>
+      <Thickness x:Key="ButtonSpinnerPadding">4,0</Thickness>
+      <x:Double x:Key="MenuBarHeight">28</x:Double>
+      <Thickness x:Key="MenuBarItemPadding">8,2</Thickness>
+      <Thickness x:Key="MenuFlyoutItemThemePaddingNarrow">8,4,12,5</Thickness>
+      <x:Double x:Key="SliderHorizontalHeight">16</x:Double>
+      <x:Double x:Key="SliderHorizontalThumbWidth">12</x:Double>
+      <x:Double x:Key="SliderHorizontalThumbHeight">12</x:Double>
+      <x:Double x:Key="SliderTrackThemeHeight">3</x:Double>
+      <GridLength x:Key="SliderPreContentMargin">0</GridLength>
+      <GridLength x:Key="SliderPostContentMargin">0</GridLength>
+      <x:Double x:Key="ScrollBarSize">12</x:Double>
+
+      <!-- Focus: one accent ring, no white/black double ring. -->
+      <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#5B9BFF" />
+      <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="Transparent" />
+
+      <!-- Buttons: raised fill, no border. -->
+      <StaticResource x:Key="ButtonBackground" ResourceKey="Pw.Brush.Control" />
+      <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Pw.Brush.ControlHover" />
+      <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Pw.Brush.ControlPressed" />
+      <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="ButtonForeground" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+      <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="Pw.Brush.BorderControl" />
+      <StaticResource x:Key="AccentButtonBackground" ResourceKey="Pw.Brush.AccentFill" />
+      <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="Pw.Brush.AccentFillHover" />
+      <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="Pw.Brush.AccentFillPressed" />
+      <StaticResource x:Key="AccentButtonBackgroundDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="AccentButtonForeground" ResourceKey="Pw.Brush.TextOnAccent" />
+      <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="Pw.Brush.TextOnAccent" />
+      <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="Pw.Brush.TextOnAccent" />
+      <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <StaticResource x:Key="RepeatButtonBackground" ResourceKey="Pw.Brush.Control" />
+      <StaticResource x:Key="RepeatButtonBackgroundPointerOver" ResourceKey="Pw.Brush.ControlHover" />
+      <StaticResource x:Key="RepeatButtonBackgroundPressed" ResourceKey="Pw.Brush.ControlPressed" />
+
+      <!-- Toggle buttons: checked = selection tint, not a full accent block. -->
+      <StaticResource x:Key="ToggleButtonBackground" ResourceKey="Pw.Brush.Control" />
+      <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="Pw.Brush.ControlHover" />
+      <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="Pw.Brush.ControlPressed" />
+      <StaticResource x:Key="ToggleButtonBackgroundDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="Pw.Brush.Selected" />
+      <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="Pw.Brush.SelectedHover" />
+      <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="Pw.Brush.SelectedHover" />
+      <StaticResource x:Key="ToggleButtonBackgroundCheckedDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="ToggleButtonForeground" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundPointerOver" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundPressed" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToggleButtonForegroundCheckedDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="Transparent" />
+      <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="Pw.Brush.Accent" />
+
+      <!-- Text and numeric fields: inset (darker than the panel), accent border on focus. -->
+      <StaticResource x:Key="TextControlBackground" ResourceKey="Pw.Brush.Field" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Pw.Brush.FieldHover" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Pw.Brush.Field" />
+      <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="TextControlForeground" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Pw.Brush.BorderField" />
+      <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Pw.Brush.BorderStrong" />
+      <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Pw.Brush.BorderControl" />
+      <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Pw.Brush.TextSecondary" />
+      <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="Pw.Brush.AccentFill" />
+      <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+
+      <!-- ComboBox follows fields. -->
+      <StaticResource x:Key="ComboBoxBackground" ResourceKey="Pw.Brush.Field" />
+      <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Pw.Brush.FieldHover" />
+      <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Pw.Brush.Field" />
+      <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Pw.Brush.Panel" />
+      <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Pw.Brush.BorderField" />
+      <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Pw.Brush.BorderStrong" />
+      <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Pw.Brush.Overlay" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Pw.Brush.BorderControl" />
+
+      <!-- Sliders: neutral track, accent value, light thumb. -->
+      <StaticResource x:Key="SliderTrackFill" ResourceKey="Pw.Brush.BorderStrong" />
+      <StaticResource x:Key="SliderTrackFillPointerOver" ResourceKey="Pw.Brush.BorderStrong" />
+      <StaticResource x:Key="SliderTrackFillPressed" ResourceKey="Pw.Brush.BorderStrong" />
+      <StaticResource x:Key="SliderTrackFillDisabled" ResourceKey="Pw.Brush.BorderControl" />
+      <StaticResource x:Key="SliderTrackValueFill" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="SliderTrackValueFillDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+      <StaticResource x:Key="SliderThumbBackground" ResourceKey="Pw.Brush.TextPrimary" />
+      <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFF" />
+      <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="Pw.Brush.Accent" />
+      <StaticResource x:Key="SliderThumbBackgroundDisabled" ResourceKey="Pw.Brush.TextDisabled" />
+
+      <!-- Lists: hover tint, selection tint. -->
+      <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#1AFFFFFF" />
+      <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="Pw.Brush.Selected" />
+      <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="Pw.Brush.SelectedHover" />
+      <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="Pw.Brush.SelectedHover" />
+
+      <!-- Flyouts, menus, tooltips. -->
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Pw.Brush.Overlay" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Pw.Brush.BorderControl" />
+      <StaticResource x:Key="ToolTipBackground" ResourceKey="Pw.Brush.Overlay" />
+      <StaticResource x:Key="ToolTipForeground" ResourceKey="Pw.Brush.TextPrimary" />
+      <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="Pw.Brush.BorderControl" />
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <FluentTheme DensityStyle="Compact">
+    <FluentTheme.Palettes>
+      <ColorPaletteResources x:Key="Dark"
+                             Accent="#2F6FD6"
+                             RegionColor="#1F1F1F"
+                             AltHigh="#1C1C1C" AltMediumHigh="#1C1C1C" AltMedium="#1C1C1C"
+                             AltMediumLow="#1C1C1C" AltLow="#331C1C1C"
+                             BaseHigh="#E6E6E6" BaseMediumHigh="#C8C8C8" BaseMedium="#A8A8A8"
+                             BaseMediumLow="#6E6E6E" BaseLow="#333333"
+                             ChromeAltLow="#C8C8C8" ChromeHigh="#5A5A5A" ChromeMedium="#262626"
+                             ChromeMediumLow="#2B2B2B" ChromeLow="#1F1F1F" ChromeGray="#6E6E6E"
+                             ChromeDisabledHigh="#333333" ChromeDisabledLow="#6E6E6E"
+                             ChromeWhite="#FFFFFF" ListLow="#0FFFFFFF" ListMedium="#1AFFFFFF"
+                             ErrorText="#FF7A7A" />
+    </FluentTheme.Palettes>
+  </FluentTheme>
+
+  <!-- Base typography for loose text. -->
+  <Style Selector="TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource Pw.Font.Ui}" />
+    <Setter Property="FontSize" Value="{DynamicResource Pw.FontSize.Body}" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="{DynamicResource Pw.FontSize.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="{DynamicResource Pw.FontSize.Caption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+    <Setter Property="Margin" Value="{DynamicResource Pw.Padding.Section}" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="{DynamicResource Pw.FontSize.Title}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextError}" />
+  </Style>
+
+  <!-- Regions. -->
+  <Style Selector="Border.topbar">
+    <Setter Property="Background" Value="{DynamicResource Pw.Brush.Window}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.Brush.Divider}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.TopBar}" />
+  </Style>
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource Pw.Brush.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.Brush.Divider}" />
+  </Style>
+  <Style Selector="Border.panel.left">
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.PanelLeft}" />
+  </Style>
+  <Style Selector="Border.panel.right">
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.PanelRight}" />
+  </Style>
+  <Style Selector="Border.panel.left.wide">
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.PanelLeftWide}" />
+  </Style>
+  <Style Selector="Border.panel.right.wide">
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.PanelRightWide}" />
+  </Style>
+  <Style Selector="Border.panelHeader">
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.PanelHeader}" />
+    <Setter Property="Padding" Value="{DynamicResource Pw.Padding.PanelHeader}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.Brush.Divider}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.panelHeader TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.canvasHost">
+    <Setter Property="Background" Value="{DynamicResource Pw.Brush.Canvas}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.statusbar">
+    <Setter Property="Background" Value="{DynamicResource Pw.Brush.Window}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.Brush.Divider}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.StatusBar}" />
+    <Setter Property="Padding" Value="{DynamicResource Pw.Padding.StatusBar}" />
+  </Style>
+  <Style Selector="Border.statusbar TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Pw.FontSize.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.statusbar TextBlock.value">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="Rectangle.separatorV">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Fill" Value="{DynamicResource Pw.Brush.BorderControl}" />
+    <Setter Property="Margin" Value="8,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Menu bar sits flush in the top bar. -->
+  <Style Selector="Menu">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Icons. -->
+  <Style Selector="PathIcon">
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.Icon}" />
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.Icon}" />
+  </Style>
+
+  <!-- Tool switches (Select / Curve / Brush): square, quiet until hovered or checked. -->
+  <Style Selector="ToggleButton.tool, RadioButton.tool">
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.ToolButton}" />
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.ToolButton}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="ToggleButton.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.Accent}" />
+  </Style>
+
+  <!-- Disabled tools and icon buttons stay flat: no panel-coloured tile on the top bar, no outline box. -->
+  <Style Selector="ToggleButton.tool:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <!-- Small icon-only buttons (panel collapse, header actions). -->
+  <Style Selector="Button.icon, ToggleButton.icon">
+    <Setter Property="Width" Value="{DynamicResource Pw.Size.IconButton}" />
+    <Setter Property="Height" Value="{DynamicResource Pw.Size.IconButton}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextSecondary}" />
+  </Style>
+  <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
+  </Style>
+
+  <Style Selector="ToggleButton.icon:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
+  </Style>
+  <Style Selector="ToggleButton.icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Pw.Brush.ControlHover}" />
+  </Style>
+
+  <!-- Text + icon buttons in the top bar (Export). -->
+  <Style Selector="Button.accent">
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button > StackPanel.iconText">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+
+  <!-- Numeric fields: right-aligned tabular digits. -->
+  <Style Selector="NumericUpDown">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
+  <Style Selector="NumericUpDown /template/ TextBox">
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <!-- Narrow spinner buttons; the :not(:left) activator lifts these setters above the template's MinWidth="34". -->
+  <Style Selector="ButtonSpinner:not(:left) /template/ RepeatButton">
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ButtonSpinner:not(:left) /template/ RepeatButton > PathIcon">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Height" Value="5" />
+  </Style>
+
+  <!-- Lists: fixed row height. -->
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="MinHeight" Value="{DynamicResource Pw.Size.ListRow}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Pw.Radius.Control}" />
+  </Style>
+</Styles>

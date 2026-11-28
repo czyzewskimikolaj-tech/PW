@@ -1,0 +1,86 @@
+# .NET
+bin/
+obj/
+artifacts/
+publish/
+*.user
+*.suo
+*.binlog
+TestResults/
+coverage*.xml
+coverage/
+
+# IDE
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+
+# Pakowanie
+releases/
+Releases/
+*.nupkg
+
+# Cache aplikacji i zdjęcia lokalne (nigdy w repo)
+.cache/
+# tylko w katalogu głównym: na Windows (ignorecase) samo „cache/” łapało też src/…/Cache/ z kodem
+/cache/
+samples-local/
+# Zdjęcia i RAW (testy generują obrazy same; wzorce testów to .png i .br)
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.webp
+*.heic
+*.dng
+*.cr2
+*.cr3
+*.nef
+*.arw
+*.raf
+*.psd
+# Projekty i autozapis użytkownika (ścieżki do zdjęć)
+*.pweave
+*.autosave
+
+# Zrzuty pamięci i ślady diagnostyczne (zawartość pamięci procesu)
+*.dmp
+*.mdmp
+*.gcdump
+*.nettrace
+
+# Eksporty rozmów Claude Code i notatki lokalne
+/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
+CLAUDE.local.md
+
+# Obrazy z nieudanych testów (wzorce są w repo)
+**/TestOutput/
+*.actual.png
+*.diff.png
+
+# System i narzędzia
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+*.tmp
+*.pfx
+
+# Claude Code: w repo tylko agenci, skille, hooki, reguły i settings.json
+.claude/*
+!.claude/agents/
+!.claude/skills/
+!.claude/hooks/
+!.claude/rules/
+!.claude/settings.json
+.claude/settings.local.json
+
+# Sekrety i kopie zapasowe
+.env*
+*.key
+*.pem
+.mcp.json
+*.bak*
+__pycache__/

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PhotoWeaving.Core/PhotoWeaving.Core.csproj" />
+    <Project Path="src/PhotoWeaving.Imaging/PhotoWeaving.Imaging.csproj" />
+    <Project Path="src/PhotoWeaving.Render/PhotoWeaving.Render.csproj" />
+    <Project Path="src/PhotoWeaving.Cli/PhotoWeaving.Cli.csproj" />
+    <Project Path="src/PhotoWeaving.App/PhotoWeaving.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhotoWeaving.App.Tests/PhotoWeaving.App.Tests.csproj" />
+    <Project Path="tests/PhotoWeaving.Cli.Tests/PhotoWeaving.Cli.Tests.csproj" />
+    <Project Path="tests/PhotoWeaving.Core.Tests/PhotoWeaving.Core.Tests.csproj" />
+    <Project Path="tests/PhotoWeaving.Imaging.Tests/PhotoWeaving.Imaging.Tests.csproj" />
+    <Project Path="tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj" />
+  </Folder>
+</Solution>

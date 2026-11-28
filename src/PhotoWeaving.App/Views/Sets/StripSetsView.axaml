@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             x:Class="PhotoWeaving.App.Views.Sets.StripSetsView"
+             x:DataType="vm:StripSetsViewModel">
+  <!-- Sets section of the left panel: regular sets in list order, single Bézier strips last. -->
+  <DockPanel x:Name="SetsRoot">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,4">
+      <TextBlock Classes="section" Text="{l:Tr Sets_Title}" VerticalAlignment="Center" />
+      <TextBlock x:Name="SetCountText" Grid.Column="1" Classes="caption" Text="{Binding CountText}"
+                 VerticalAlignment="Center" Margin="0,0,8,0" />
+      <Button x:Name="AddSetButton" Grid.Column="2" Content="{l:Tr Sets_Add}" Command="{Binding AddCommand}"
+              ToolTip.Tip="{l:Tr Sets_Add_Tip}" />
+    </Grid>
+    <TextBlock x:Name="SetLimitText" DockPanel.Dock="Bottom" Classes="caption" TextWrapping="Wrap" Margin="0,4,0,0"
+               Text="{Binding LimitText}" IsVisible="{Binding !CanAdd}" />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+      <Button x:Name="MoveSetUpButton" Classes="icon" Command="{Binding MoveUpCommand}"
+              ToolTip.Tip="{l:Tr Sets_MoveUp}" AutomationProperties.Name="{l:Tr Sets_MoveUp}">
+        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" RenderTransform="rotate(180deg)" />
+      </Button>
+      <Button x:Name="MoveSetDownButton" Classes="icon" Command="{Binding MoveDownCommand}"
+              ToolTip.Tip="{l:Tr Sets_MoveDown}" AutomationProperties.Name="{l:Tr Sets_MoveDown}">
+        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
+      </Button>
+      <Button x:Name="RemoveSetButton" Content="{l:Tr Sets_Remove}" Command="{Binding RemoveCommand}" />
+    </StackPanel>
+    <ListBox x:Name="SetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.KeyBindings>
+        <KeyBinding Gesture="Delete" Command="{Binding RemoveCommand}" />
+      </ListBox.KeyBindings>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:StripSetItemViewModel">
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

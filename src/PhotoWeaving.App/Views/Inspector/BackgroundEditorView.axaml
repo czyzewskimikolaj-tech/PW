@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             xmlns:i="using:PhotoWeaving.App.Views.Inspector"
+             x:Class="PhotoWeaving.App.Views.Inspector.BackgroundEditorView"
+             x:DataType="vm:BackgroundEditorViewModel">
+  <!-- Project background: solid colour or transparency, shown in gaps and on the uncovered canvas. -->
+  <StackPanel Spacing="4">
+    <RadioButton x:Name="BackgroundColorRadio" Content="{l:Tr Background_Color}"
+                 IsChecked="{Binding IsColor}" />
+    <RadioButton x:Name="BackgroundTransparentRadio"
+                 Content="{l:Tr Background_Transparent}" IsChecked="{Binding IsTransparent}" />
+    <Grid ColumnDefinitions="92,*,Auto">
+      <TextBlock Classes="label" Text="{l:Tr Background_ColorValue}" />
+      <TextBox x:Name="BackgroundHexBox" Grid.Column="1" Text="{Binding ColorHex, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" MaxLength="7"
+               IsEnabled="{Binding IsColor}" AutomationProperties.Name="{l:Tr Background_ColorValue}" />
+      <Border Grid.Column="2" Width="24" Height="24" Margin="4,0,0,0" CornerRadius="3" Background="{Binding Swatch}"
+              BorderBrush="{DynamicResource Pw.Brush.BorderStrong}" BorderThickness="1" />
+    </Grid>
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Background_Shared}" />
+  </StackPanel>
+</UserControl>

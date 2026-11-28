@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Imaging: NetVips import, ICC, proxy, tiled pyramids, cache.
+       No UI and no SkiaSharp: enforced by tests/PhotoWeaving.Imaging.Tests/ArchitectureTests.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>PhotoWeaving.Imaging</RootNamespace>
+    <AssemblyName>PhotoWeaving.Imaging</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Versions validated in spikes/g0. -->
+    <PackageReference Include="NetVips" Version="3.2.0" />
+    <PackageReference Include="NetVips.Native.linux-x64" Version="8.18.7" />
+    <PackageReference Include="NetVips.Native.win-x64" Version="8.18.7" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoWeaving.Imaging.Tests" />
+  </ItemGroup>
+</Project>

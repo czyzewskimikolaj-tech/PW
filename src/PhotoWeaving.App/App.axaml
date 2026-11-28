@@ -1,0 +1,9 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PhotoWeaving.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <!-- Theme entry point: Fluent (compact, dark palette), tokens, icons and Pw class styles. -->
+    <StyleInclude Source="avares://PhotoWeaving.App/Themes/Controls.axaml" />
+  </Application.Styles>
+</Application>
