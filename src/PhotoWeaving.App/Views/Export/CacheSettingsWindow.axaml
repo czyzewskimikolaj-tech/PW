@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:PhotoWeaving.App.Localization"
+        xmlns:vm="using:PhotoWeaving.App.ViewModels"
+        xmlns:ex="using:PhotoWeaving.App.Views.Export"
+        x:Class="PhotoWeaving.App.Views.Export.CacheSettingsWindow"
+        x:DataType="vm:CacheSettingsViewModel"
+        Title="{l:Tr CacheSettings_Title}"
+        Width="560" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Pw.Brush.Panel}">
+  <StackPanel x:Name="CacheSettingsRoot" Margin="16" Spacing="8">
+    <Grid ColumnDefinitions="104,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+      <TextBlock Classes="label" Text="{l:Tr CacheSettings_Folder}" />
+      <TextBox x:Name="CacheFolderBox" Grid.Column="1" Text="{Binding Directory}"
+               AutomationProperties.Name="{l:Tr CacheSettings_Folder}" />
+      <Button x:Name="PickCacheFolderButton" Grid.Column="2" Content="{l:Tr CacheSettings_Pick}"
+              Command="{Binding PickDirectoryCommand}" />
+      <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr CacheSettings_Limit}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <NumericUpDown x:Name="CacheLimitBox" Width="120" Value="{Binding Limit}" Minimum="0" Increment="1"
+                       FormatString="0.#" AutomationProperties.Name="{l:Tr CacheSettings_Limit}" />
+        <ComboBox x:Name="CacheUnitBox" Width="72" ItemsSource="{x:Static vm:CacheSettingsViewModel.Units}"
+                  SelectedItem="{Binding Unit}" AutomationProperties.Name="{l:Tr CacheSettings_Unit}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock>
+                <TextBlock.Text>
+                  <MultiBinding Converter="{x:Static ex:ExportTextConverter.Instance}">
+                    <Binding />
+                    <Binding Path="Culture" Source="{x:Static l:Localizer.Instance}" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </Grid>
+    <TextBlock x:Name="CacheUsageText" Classes="caption" Text="{Binding UsageText}" Margin="112,0,0,0" />
+    <TextBlock x:Name="CacheSettingsError" Classes="error" TextWrapping="Wrap" Text="{Binding ErrorText}" Margin="112,0,0,0"
+               IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button x:Name="ApplyCacheButton" Classes="accent" Content="{l:Tr CacheSettings_Apply}" IsDefault="True"
+              IsEnabled="{Binding CanApply}" Click="OnApplyClick" />
+      <Button x:Name="CancelCacheButton" Content="{l:Tr Dialog_Cancel}" IsCancel="True" Click="OnCancelClick" />
+    </StackPanel>
+  </StackPanel>
+</Window>

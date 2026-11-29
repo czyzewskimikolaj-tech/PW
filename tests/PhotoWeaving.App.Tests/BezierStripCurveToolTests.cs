@@ -404,7 +404,10 @@ public sealed class BezierStripCurveToolTests
         public BezierStrip Strip(BezierStripId id) => Vm.Project.BezierStrips.First(b => b.Id == id);
     }
 
-    /// <summary>Window 640×400 with the canvas and the Curve tool; the single Bézier strip list is selected.</summary>
+    /// <summary>
+    /// Window 320×200 with the canvas and the Curve tool; the single Bézier strip list is selected. Each raster frame of
+    /// the preview costs time in proportion to the window area.
+    /// </summary>
     private static void WithTool(Action<Fixture, Window, PreviewCanvas> body) => Ui.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("pw-bez2-");
@@ -415,7 +418,7 @@ public sealed class BezierStripCurveToolTests
         var canvas = new PreviewCanvas { Scene = new CanvasScene(vm.Project) };
         var tool = new CurveTool(vm, panels, canvas, new SelectionCurveTargets(vm, panels));
         canvas.Tool = tool;
-        var window = new Window { Width = 640, Height = 400, Content = canvas };
+        var window = new Window { Width = 320, Height = 200, Content = canvas };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try

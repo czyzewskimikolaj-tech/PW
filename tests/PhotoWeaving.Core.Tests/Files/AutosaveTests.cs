@@ -290,6 +290,44 @@ public class AutosaveTests
     }
 
     [Fact]
+    public void Flush_writes_unsaved_changes_before_the_interval_and_only_once()
+    {
+        using var dir = new TempDir();
+        var clock = new FakeClock();
+        var (saved, id, projectPath, recoveryDir, autosave) = Setup(dir, clock);
+        Assert.Equal(AutosaveOutcome.NoChanges, autosave.Flush(saved));
+        Assert.False(Directory.Exists(recoveryDir));
+
+        var p1 = Moved(saved, id);
+        clock.Advance(Second);
+        Assert.Equal(AutosaveOutcome.Written, autosave.Flush(p1));
+        var found = Recovery.Find(projectPath, recoveryDir);
+        Assert.NotNull(found);
+        Assert.Equal(autosave.LastRecoveryPath, found.RecoveryPath);
+        Assert.Equal(p1, Recovery.Load(found).Project);
+
+        Assert.Equal(AutosaveOutcome.NoChanges, autosave.Flush(p1));
+        clock.Advance(Minute);
+        Assert.Equal(AutosaveOutcome.NoChanges, autosave.Tick(p1));
+    }
+
+    [Fact]
+    public void Flush_into_an_unwritable_directory_reports_failure()
+    {
+        using var dir = new TempDir();
+        var clock = new FakeClock();
+        var src = dir.CreateFile("a.jpg", 100);
+        var blocker = dir.CreateFile("blocked", 1);
+        var autosave = new Autosave(clock, Path.Combine(blocker, "recovery"));
+        autosave.Reset(null, null);
+        var p = WithSource(src, out _);
+
+        Assert.Equal(AutosaveOutcome.Failed, autosave.Flush(p));
+        Assert.NotNull(autosave.LastError);
+        Assert.Null(autosave.LastRecoveryPath);
+    }
+
+    [Fact]
     public void Recovery_path_is_a_hash_of_the_full_project_path()
     {
         var recoveryDir = Path.Combine(Path.GetTempPath(), "rec");

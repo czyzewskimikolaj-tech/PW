@@ -22,6 +22,7 @@
               <Separator />
               <MenuItem x:Name="FileExportItem" Header="{l:Tr Command_Export}" IsEnabled="False"
                         ToolTip.Tip="{l:Tr Export_Unavailable}" ToolTip.ShowOnDisabled="True" />
+              <MenuItem x:Name="FileCacheSettingsItem" Header="{l:Tr Command_CacheSettings}" IsEnabled="False" />
               <Separator />
               <MenuItem x:Name="FileExitItem" Header="{l:Tr Command_Exit}" Click="OnExitClick" />
             </MenuItem>
@@ -91,9 +92,10 @@
       </Grid>
     </Border>
 
-    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are). -->
+    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are).
+         The preview problem fills the rest and is shortened at the window edge (whole text in its tooltip). -->
     <Border x:Name="StatusBarArea" Classes="statusbar" DockPanel.Dock="Bottom">
-      <StackPanel Orientation="Horizontal" Spacing="4">
+      <DockPanel HorizontalSpacing="4">
         <TextBlock Text="{l:Tr Status_Zoom}" />
         <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         <Rectangle Classes="separatorV" Height="12" />
@@ -104,7 +106,9 @@
         <TextBlock x:Name="CacheValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         <Rectangle x:Name="PendingSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PendingValue" Classes="value" IsVisible="False" />
-      </StackPanel>
+        <Rectangle x:Name="PreviewErrorSeparator" Classes="separatorV" Height="12" IsVisible="False" />
+        <TextBlock x:Name="PreviewErrorText" Classes="caption error" IsVisible="False" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
     </Border>
 
     <!-- Left panel: sources and sets. -->

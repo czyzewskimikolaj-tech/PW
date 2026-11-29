@@ -580,15 +580,11 @@ public sealed class PanelsTests(ITestOutputHelper output)
             .Select(t => t.Text!);
 
     /// <summary>
-    /// Drops reports about parts of Fluent templates that draw nothing outside their control: the transparent
-    /// <c>FocusTarget</c> hit area of slider track buttons (taller than the track by design), the non-rendering
-    /// <c>Popup</c> placeholder of a combo box (its popup opens in its own window) and the slider track's increase
-    /// button arranged up to 1 DIP past the slider by the track's rounding (its 3 DIP track line ends 1 DIP early).
+    /// Drops reports about the slider track's increase button, arranged up to 1 DIP past the slider by the track's
+    /// rounding (its 3 DIP track line ends 1 DIP early).
     /// </summary>
     internal static IEnumerable<string> Real(IEnumerable<string> problems) =>
-        problems.Where(p => !p.StartsWith("Border#FocusTarget ", StringComparison.Ordinal)
-                            && !p.StartsWith("Popup#PART_Popup ", StringComparison.Ordinal)
-                            && !(p.Contains("PART_IncreaseButton", StringComparison.Ordinal) && OverflowDip(p) <= 1.0));
+        problems.Where(p => !(p.Contains("PART_IncreaseButton", StringComparison.Ordinal) && OverflowDip(p) <= 1.0));
 
     /// <summary>How far the first rectangle of a report reaches past the second one (the window or the clipping ancestor).</summary>
     private static double OverflowDip(string problem)
@@ -697,5 +693,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
         public Task<SaveChangesAnswer> AskSaveChangesAsync(string projectName) => Task.FromResult(SaveChanges);
         public Task<RecoveryAnswer> AskRecoverAsync(RecoveryCandidate candidate) => Task.FromResult(RecoveryAnswer.Later);
         public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
+        public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
+        public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
+        public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
     }
 }

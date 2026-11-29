@@ -3,6 +3,7 @@
     <Project Path="src/PhotoWeaving.Core/PhotoWeaving.Core.csproj" />
     <Project Path="src/PhotoWeaving.Imaging/PhotoWeaving.Imaging.csproj" />
     <Project Path="src/PhotoWeaving.Render/PhotoWeaving.Render.csproj" />
+    <Project Path="src/PhotoWeaving.Export/PhotoWeaving.Export.csproj" />
     <Project Path="src/PhotoWeaving.Cli/PhotoWeaving.Cli.csproj" />
     <Project Path="src/PhotoWeaving.App/PhotoWeaving.App.csproj" />
   </Folder>

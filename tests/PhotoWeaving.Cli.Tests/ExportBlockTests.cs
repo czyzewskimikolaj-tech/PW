@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using PhotoWeaving.Cli.Export;
-using PhotoWeaving.Cli.Sources;
+using PhotoWeaving.Export;
+using PhotoWeaving.Export.Sources;
 using PhotoWeaving.Core.Geometry;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Imaging.Cache;

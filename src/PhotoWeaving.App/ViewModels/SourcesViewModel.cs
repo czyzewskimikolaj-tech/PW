@@ -89,6 +89,9 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
     public ExportAvailability Export => _service.Export;
     public SourcesSnapshot Snapshot => _service.Current;
 
+    /// <summary>Sources service of the current project; replaced when another project is opened or created.</summary>
+    internal ProjectSources Service => _service;
+
     public AsyncRelayCommand ImportCommand { get; }
     public RelayCommand RemoveSelectedCommand { get; }
 

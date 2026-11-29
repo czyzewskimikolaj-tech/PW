@@ -2,13 +2,14 @@ using System.Reflection;
 
 namespace PhotoWeaving.App.Tests;
 
-/// <summary>Only App may depend on Avalonia; Core, Imaging and Render stay UI-free.</summary>
+/// <summary>Only App may depend on Avalonia; Core, Imaging, Render and Export stay UI-free.</summary>
 public class ArchitectureTests
 {
     [Theory]
     [InlineData("PhotoWeaving.Core")]
     [InlineData("PhotoWeaving.Imaging")]
     [InlineData("PhotoWeaving.Render")]
+    [InlineData("PhotoWeaving.Export")]
     public void Library_does_not_reference_avalonia_transitively(string assemblyName)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

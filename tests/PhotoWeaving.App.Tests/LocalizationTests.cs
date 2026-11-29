@@ -34,6 +34,23 @@ public partial class LocalizationTests
     }
 
     [Fact]
+    public void English_and_polish_texts_use_the_same_format_items()
+    {
+        var en = Strings(CultureInfo.InvariantCulture);
+        var pl = Strings(Localizer.Polish);
+        static string Items(string text) => string.Join(",", FormatItem().Matches(text).Select(m => m.Groups[1].Value)
+            .Distinct().Order(StringComparer.Ordinal));
+        var mismatched = en.Keys.Intersect(pl.Keys).Where(k => Items(en[k]) != Items(pl[k]))
+            .Select(k => $"{k} (en: {Items(en[k])}; pl: {Items(pl[k])})").ToList();
+        Assert.True(mismatched.Count == 0, "Format items differ: " + string.Join("; ", mismatched));
+        var unbalanced = new List<string>();
+        foreach (var (language, texts) in new[] { ("en", en), ("pl", pl) })
+            foreach (var (key, value) in texts)
+                if (value.Count(c => c == '{') != value.Count(c => c == '}')) unbalanced.Add($"{language}:{key}");
+        Assert.True(unbalanced.Count == 0, "Unbalanced braces: " + string.Join(", ", unbalanced));
+    }
+
+    [Fact]
     public void Every_key_used_in_xaml_and_code_exists()
     {
         string appDir = typeof(LocalizationTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -171,6 +188,10 @@ public partial class LocalizationTests
 
     [GeneratedRegex(@"\{l:Tr\s+(\w+)\}")]
     private static partial Regex XamlKey();
+
+    /// <summary>A composite format item such as <c>{0}</c> or <c>{1:N1}</c>, with its format.</summary>
+    [GeneratedRegex(@"\{(\d+(?:[,:][^}]*)?)\}")]
+    private static partial Regex FormatItem();
 
     /// <summary>
     /// Every literal shaped like a key (<c>Prefix_Name</c>), so keys passed on as <c>labelKey</c> or picked in a

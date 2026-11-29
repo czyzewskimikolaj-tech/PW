@@ -1,4 +1,4 @@
-using PhotoWeaving.Cli.Sources;
+using PhotoWeaving.Export.Sources;
 using PhotoWeaving.Core.Geometry;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Imaging.Color;
@@ -8,7 +8,7 @@ using PhotoWeaving.Imaging.Sources;
 using PhotoWeaving.Render.Reference;
 using PhotoWeaving.Render.Sources;
 
-namespace PhotoWeaving.Cli.Export;
+namespace PhotoWeaving.Export;
 
 /// <summary>Builds the tile renderer of a frame from source images; the default is <see cref="ShaderTileRenderer"/>.</summary>
 public delegate ITileRenderer TileRendererFactory(Project project, IReadOnlyDictionary<SourceId, ISourceImage> sources, PixelFrame frame);

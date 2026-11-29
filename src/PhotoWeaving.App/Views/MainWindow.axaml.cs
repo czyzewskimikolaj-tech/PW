@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using PhotoWeaving.App.CanvasView;
+using PhotoWeaving.App.Diagnostics;
 using PhotoWeaving.App.Localization;
 using PhotoWeaving.App.ViewModels;
+using PhotoWeaving.App.Views.Export;
 using PhotoWeaving.App.Views.Inspector;
 using PhotoWeaving.App.Views.Sets;
 using PhotoWeaving.App.Views.Sources;
@@ -77,6 +79,18 @@ public partial class MainWindow : Window
         PendingSeparator.IsVisible = canvas.IsComputing;
     }
 
+    /// <summary>Preview problems shown in the status bar; null without a project.</summary>
+    public PreviewStatusViewModel? PreviewStatus { get; private set; }
+
+    private void UpdatePreviewStatus()
+    {
+        var text = PreviewStatus?.Text ?? "";
+        PreviewErrorText.Text = text;
+        ToolTip.SetTip(PreviewErrorText, text.Length > 0 ? text : null);
+        PreviewErrorText.IsVisible = text.Length > 0;
+        PreviewErrorSeparator.IsVisible = text.Length > 0;
+    }
+
     public bool LeftPanelOpen
     {
         get => _leftPanelOpen;
@@ -140,9 +154,15 @@ public partial class MainWindow : Window
         LanguagePolishItem.IsChecked = Equals(culture, Localizer.Polish);
     }
 
-    private void OnEnglishClick(object? sender, RoutedEventArgs e) => Localizer.Instance.SetCulture(Localizer.English);
+    private void OnEnglishClick(object? sender, RoutedEventArgs e) => ChangeLanguage(Localizer.English);
 
-    private void OnPolishClick(object? sender, RoutedEventArgs e) => Localizer.Instance.SetCulture(Localizer.Polish);
+    private void OnPolishClick(object? sender, RoutedEventArgs e) => ChangeLanguage(Localizer.Polish);
+
+    private void ChangeLanguage(System.Globalization.CultureInfo culture)
+    {
+        if (Project is { } project) project.SetLanguage(culture);
+        else Localizer.Instance.SetCulture(culture);
+    }
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
@@ -258,10 +278,11 @@ public partial class MainWindow : Window
     public ProjectCanvasScene? CanvasScene { get; private set; }
 
     /// <summary>
-    /// Connects the document: window title, the canvas scene and its Select tool, zoom and canvas size in the status bar, sources and sets in the left panel slot, the selection panel in the right one, cache usage in the status bar, File/Edit menu commands, shortcuts
+    /// Connects the document: window title, the canvas scene and its Select tool, zoom and canvas size in the status bar, sources and sets in the left panel slot, the selection panel in the right one, cache usage and preview errors in the status bar, File/Edit menu commands, shortcuts
     /// (Ctrl+N/O/S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) and the question about unsaved changes on close.
+    /// Preview errors are written to <paramref name="errorLog"/> when given.
     /// </summary>
-    public void AttachProject(ProjectViewModel project)
+    public void AttachProject(ProjectViewModel project, ErrorLog? errorLog = null)
     {
         Project = project;
         DataContext = project;
@@ -296,6 +317,10 @@ public partial class MainWindow : Window
         CanvasSizeValue.ClearValue(TextBlock.TextProperty);
         PreviewCanvas.ViewModel.PropertyChanged += (_, _) => UpdateCanvasStatus();
         UpdateCanvasStatus();
+        PreviewStatus = new PreviewStatusViewModel(PreviewCanvas.ViewModel, CanvasScene, project, errorLog);
+        PreviewStatus.PropertyChanged += (_, _) => UpdatePreviewStatus();
+        UpdatePreviewStatus();
+        Closed += (_, _) => PreviewStatus?.Dispose();
         Closed += (_, _) => CanvasScene?.Dispose();
         CacheValue.Bind(TextBlock.TextProperty,
             project.Sources.ObserveProperty(nameof(SourcesViewModel.CacheUsageText), () => project.Sources.CacheUsageText));
@@ -320,6 +345,95 @@ public partial class MainWindow : Window
         AddShortcut(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, redo);
         Panels.SelectionChanging += (_, _) => EntryCommit.CommitFocused(this);
         Closing += OnClosingProject;
+        AttachExport(project);
+    }
+
+    /// <summary>Export window while it is open.</summary>
+    internal ExportWindow? ExportDialog { get; private set; }
+
+    /// <summary>Cache settings window while it is open.</summary>
+    internal CacheSettingsWindow? CacheSettingsDialog { get; private set; }
+
+    /// <summary>
+    /// Export button and File → Export, enabled while the project has sources, open the export window; File → Cache settings
+    /// and the cache value in the status bar open the cache settings.
+    /// </summary>
+    private void AttachExport(ProjectViewModel project)
+    {
+        var export = new RelayCommand(() => _ = ShowExportAsync(), () => project.Sources.Items.Count > 0);
+        var cache = new RelayCommand(() => _ = ShowCacheSettingsAsync());
+        ExportButton.ClearValue(IsEnabledProperty);
+        FileExportItem.ClearValue(IsEnabledProperty);
+        FileCacheSettingsItem.ClearValue(IsEnabledProperty);
+        ExportButton.Command = export;
+        FileExportItem.Command = export;
+        FileCacheSettingsItem.Command = cache;
+        ExportButton.ClearValue(ToolTip.TipProperty);
+        FileExportItem.ClearValue(ToolTip.TipProperty);
+        var tip = project.Sources.ObserveProperty(nameof(SourcesViewModel.Count),
+            () => Localizer.Instance[project.Sources.Items.Count > 0 ? "Export_Tip" : "Export_NoSources"]);
+        ExportButton.Bind(ToolTip.TipProperty, tip);
+        FileExportItem.Bind(ToolTip.TipProperty, tip);
+        project.Sources.Items.CollectionChanged += (_, _) => export.Refresh();
+
+        CacheValue.Background = Avalonia.Media.Brushes.Transparent;
+        CacheValue.Cursor = new Cursor(StandardCursorType.Hand);
+        CacheValue.Bind(ToolTip.TipProperty, new Avalonia.Data.ReflectionBinding("[Status_Cache_Tip]")
+        {
+            Source = Localizer.Instance,
+            Mode = Avalonia.Data.BindingMode.OneWay,
+        });
+        CacheValue.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(CacheValue).Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
+            _ = ShowCacheSettingsAsync();
+        };
+    }
+
+    /// <summary>Opens the export window over this one; while it is open, activates it instead.</summary>
+    public async Task ShowExportAsync()
+    {
+        if (Project is null) return;
+        if (ExportDialog is not null)
+        {
+            ExportDialog.Activate();
+            return;
+        }
+        EntryCommit.CommitFocused(this); // the export uses the project with the typed value
+        Project.Export.Refresh();
+        var window = new ExportWindow { DataContext = Project.Export };
+        ExportDialog = window;
+        try
+        {
+            await window.ShowDialog(this);
+        }
+        finally
+        {
+            ExportDialog = null;
+        }
+    }
+
+    /// <summary>Opens the cache settings over this window; true when they were applied.</summary>
+    public async Task<bool> ShowCacheSettingsAsync()
+    {
+        if (Project is null) return false;
+        if (CacheSettingsDialog is not null)
+        {
+            CacheSettingsDialog.Activate();
+            return false;
+        }
+        var window = new CacheSettingsWindow { DataContext = Project.CreateCacheSettings() };
+        CacheSettingsDialog = window;
+        try
+        {
+            await window.ShowDialog(this);
+            return window.Applied;
+        }
+        finally
+        {
+            CacheSettingsDialog = null;
+        }
     }
 
     /// <summary>

@@ -45,4 +45,13 @@ public interface IProjectDialogs
 
     /// <summary>Informational or error message with a single OK button.</summary>
     Task ShowMessageAsync(string title, string message);
+
+    /// <summary>Folder for exported files, starting at <paramref name="currentFolder"/>; null when cancelled.</summary>
+    Task<string?> PickExportFolderAsync(string currentFolder);
+
+    /// <summary>New cache folder, starting at <paramref name="currentDirectory"/>; null when cancelled.</summary>
+    Task<string?> PickCacheDirectoryAsync(string currentDirectory);
+
+    /// <summary>True when the listed existing files may be replaced by the export.</summary>
+    Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames);
 }

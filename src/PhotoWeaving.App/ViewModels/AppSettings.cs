@@ -15,6 +15,8 @@ public sealed record AppSettings
     public required string RecoveryDirectory { get; init; }
     /// <summary>Last saved or opened project; its recovery file is offered at start.</summary>
     public string? LastProjectPath { get; init; }
+    /// <summary>Interface language chosen in the menu (<c>en</c> or <c>pl</c>); <c>null</c> follows the system language.</summary>
+    public string? Language { get; init; }
 
     public static string DefaultRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
@@ -53,6 +55,7 @@ public sealed class SettingsStore(string root)
                 CacheDirectory = string.IsNullOrWhiteSpace(stored.CacheDirectory) ? defaults.CacheDirectory : stored.CacheDirectory,
                 CacheLimitBytes = stored.CacheLimitBytes is > 0 ? stored.CacheLimitBytes.Value : defaults.CacheLimitBytes,
                 LastProjectPath = stored.LastProjectPath,
+                Language = stored.Language,
             };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -64,7 +67,8 @@ public sealed class SettingsStore(string root)
     /// <summary>Best effort: a failed write keeps the previous file and the settings stay in memory.</summary>
     public bool Save(AppSettings settings)
     {
-        var stored = new StoredSettings(settings.CacheDirectory, settings.CacheLimitBytes, settings.LastProjectPath);
+        var stored = new StoredSettings(settings.CacheDirectory, settings.CacheLimitBytes, settings.LastProjectPath,
+            settings.Language);
         var temp = FilePath + ".tmp";
         try
         {
@@ -79,5 +83,6 @@ public sealed class SettingsStore(string root)
         }
     }
 
-    private sealed record StoredSettings(string? CacheDirectory, long? CacheLimitBytes, string? LastProjectPath);
+    private sealed record StoredSettings(string? CacheDirectory, long? CacheLimitBytes, string? LastProjectPath,
+        string? Language = null);
 }

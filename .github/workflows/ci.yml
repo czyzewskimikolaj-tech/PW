@@ -77,8 +77,18 @@ jobs:
       - name: Build
         id: build
         run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      # Render.Tests run once, in the next step; here its test host starts and matches no test
       - name: Test
-        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --filter "FullyQualifiedName!~PhotoWeaving.Render.Tests" --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # Render.Tests (native SkiaSharp code) on the glibc checking heap: a heap overflow or double free aborts the
+      # test host instead of passing silently. Since glibc 2.34 MALLOC_CHECK_ only acts when libc_malloc_debug.so.0 is
+      # preloaded. GPU tests run in the next step.
+      - name: Test Render (glibc heap check)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          MALLOC_CHECK_: "3"
+          LD_PRELOAD: libc_malloc_debug.so.0
+        run: dotnet test tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj -c Release --no-build --filter "Category!=Gpu" --logger "trx;LogFileName=linux-render.trx" --logger "console;verbosity=detailed" --results-directory TestResults
       # the same SkSL on a GPU surface (Mesa llvmpipe, correctness only) against the CPU render
       # Each GPU test opens and closes its own X connection. By default Xvfb resets the server when the last client
       # disconnects, and an XOpenDisplay that lands inside that reset fails ("XOpenDisplay failed" on a random test);
@@ -159,9 +169,16 @@ jobs:
       - name: Restore
         run: dotnet restore PhotoWeaving.slnx
       - name: Build
+        id: build
         run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      # Imaging.Tests run once, in the next step; here its test host starts and matches no test
       - name: Test
-        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --filter "FullyQualifiedName!~PhotoWeaving.Imaging.Tests" --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # Imaging.Tests (pyramid builds and exports on all cores) alone: next to the other test projects on the
+      # same runner their source builds slow down 10-60x and outrun the waits of the tests.
+      - name: Test Imaging
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/PhotoWeaving.Imaging.Tests/PhotoWeaving.Imaging.Tests.csproj -c Release --no-build --logger "trx;LogFileName=windows-imaging.trx" --logger "console;verbosity=detailed" --results-directory TestResults
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -224,14 +241,21 @@ jobs:
           $stats = $out | Where-Object { $_ -like 'stats *' } | Select-Object -Last 1
           "::notice title=Cli.exe export 1200x800::$stats"
 
-  # single-file App.exe published and started on Windows, GPU request and --software, startup report
-  # read back. The runner has no GPU: a Software or WARP render on the
-  # GPU run is a ::warning::, not a failure.
+  # Both Windows distributions of the App, built and started on the runner.
+  # Portable: single-file App.exe (native libraries of Skia, HarfBuzz, ANGLE and libvips inside), started alone in
+  # an empty folder with a startup report, GPU request and --software.
+  # Installer: the App published as a folder and packed with Velopack (unsigned, no update source), Setup.exe
+  # installed silently, the installed App started with a startup report, then uninstalled with its own
+  # Update.exe (the runner is discarded anyway; the uninstall checks the hook path and reports only).
+  # The runner has no GPU: a Software or WARP render on the GPU run is a ::warning::, not a failure.
   windows-app:
     name: App.exe publish + start (Windows)
     if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      # same version as the Velopack package referenced by PhotoWeaving.App.csproj
+      VPK_VERSION: '1.2.161'
     defaults:
       run:
         shell: pwsh
@@ -245,54 +269,34 @@ jobs:
         run: >
           dotnet publish src/PhotoWeaving.App/PhotoWeaving.App.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o app
+      # the portable copy is one file: nothing but symbol files may lie next to it
+      - name: Portable is one file
+        run: |
+          $files = @(Get-ChildItem app -Recurse -File | Where-Object Extension -ne '.pdb')
+          $files | ForEach-Object { Write-Host "$($_.FullName) $([math]::Round($_.Length / 1MB, 1)) MB" }
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'PhotoWeaving.App.exe') {
+            Write-Host "::error title=Portable App.exe::publish output has $($files.Count) files besides symbols, expected PhotoWeaving.App.exe alone"
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: app-win-x64
           path: app/PhotoWeaving.App.exe
           retention-days: 7
-      - name: Start App.exe (GPU and --software)
+      # copied alone into an empty folder, so no DLL beside it can be loaded; the bundle extracts its native
+      # libraries into a known folder, which is checked after the start
+      - name: Start portable App.exe (GPU and --software)
+        env:
+          DOTNET_BUNDLE_EXTRACT_BASE_DIR: ${{ runner.temp }}\bundle-extract
         run: |
-          $exe = (Resolve-Path app/PhotoWeaving.App.exe).Path
+          . ./.github/scripts/start-app.ps1
+          New-Item -ItemType Directory -Force $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR | Out-Null
+          $portable = Join-Path $env:RUNNER_TEMP 'portable'
+          New-Item -ItemType Directory -Force $portable | Out-Null
+          Copy-Item app/PhotoWeaving.App.exe $portable
+          $exe = Join-Path $portable 'PhotoWeaving.App.exe'
           $work = Join-Path $env:RUNNER_TEMP 'app-start'
-          New-Item -ItemType Directory -Force $work | Out-Null
-          # WinExe does not block the console: start it as a process, wait with a limit, read its exit code;
-          # --exit-after counts from Opened, 6000 ms leaves room for the first raster frame of the canvas
-          function Start-App([string]$name, [string[]]$extra) {
-            $report = Join-Path $work "start-$name.txt"
-            $psi = [Diagnostics.ProcessStartInfo]::new($exe)
-            foreach ($a in @('--exit-after', '6000', '--startup-report', $report) + $extra) { $psi.ArgumentList.Add($a) }
-            $psi.UseShellExecute = $false
-            $psi.RedirectStandardError = $true
-            $p = [Diagnostics.Process]::Start($psi)
-            $stderr = $p.StandardError.ReadToEndAsync()
-            if (-not $p.WaitForExit(60000)) {
-              $p.Kill($true)
-              Write-Host "::error title=App.exe start ($name)::no exit within 60 s"
-              throw "App.exe ($name) did not exit within 60 s"
-            }
-            $p.WaitForExit()
-            $code = $p.ExitCode
-            if ($stderr.Result) { Write-Host "--- stderr $name"; Write-Host $stderr.Result }
-            $kv = @{}
-            if (Test-Path $report) {
-              $text = Get-Content -Raw -Encoding utf8 $report
-              Write-Host "--- startup report $name (exit $code)"
-              Write-Host $text
-              foreach ($line in $text -split "`n") {
-                $k, $v = $line.Split('=', 2)
-                if ($null -ne $v) { $kv[$k] = $v.TrimEnd("`r") }
-              }
-            } else {
-              Write-Host "--- no startup report $name (exit $code)"
-            }
-            if ($code -ne 0 -or $kv['result'] -ne 'ok') {
-              Write-Host "::error title=App.exe start ($name)::exit $code, result=$($kv['result']) $($kv['error_type']): $($kv['error_message'])"
-              throw "App.exe ($name) failed"
-            }
-            Write-Host "::notice title=App.exe start ($name)::render_mode=$($kv['render_mode']), canvas_gpu=$($kv['canvas_gpu']), gl_renderer=$($kv['gl_renderer']), first frame $($kv['first_frame_ms']) ms (since Main $($kv['first_frame_since_main_ms']) ms), single_file=$($kv['single_file']), ui_culture=$($kv['ui_culture'])"
-            return $kv
-          }
-          $gpu = Start-App 'gpu' @()
+          $gpu = Start-App $exe 'gpu' $work @()
           if ($gpu['render_mode'] -eq 'Software') {
             Write-Host "::warning title=App.exe start (gpu)::GPU requested, rendered with Software (no GPU on the runner; on the laptop this would be a silent CPU fallback), canvas_gpu=$($gpu['canvas_gpu'])"
           } elseif ($gpu['gl_renderer'] -match 'Basic Render|WARP|SwiftShader') {
@@ -300,10 +304,96 @@ jobs:
           } elseif ($gpu['canvas_gpu'] -ne 'yes') {
             Write-Host "::warning title=App.exe start (gpu)::render_mode=$($gpu['render_mode']) but canvas_gpu=$($gpu['canvas_gpu']): the canvas did not draw with a GRContext"
           }
-          $sw = Start-App 'software' @('--software')
+          $sw = Start-App $exe 'software' $work @('--software')
           if ($sw['render_mode'] -ne 'Software') {
             Write-Host "::error title=App.exe start (software)::--software rendered with $($sw['render_mode'])"
             exit 1
+          }
+          $beside = @(Get-ChildItem $portable -File | Where-Object Name -ne 'PhotoWeaving.App.exe' | ForEach-Object Name)
+          $extracted = @(Get-ChildItem $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR -Recurse -File | ForEach-Object Name)
+          $missing = @('libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll', 'libvips-42.dll') | Where-Object { $extracted -notcontains $_ }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error title=Portable App.exe::native libraries not in the bundle: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "::notice title=Portable App.exe::started alone in an empty folder (files beside it after the start: $($beside.Count)); $($extracted.Count) native files extracted from the bundle, including Skia, HarfBuzz, ANGLE and libvips"
+      - name: Publish for the installer (folder, win-x64)
+        run: dotnet publish src/PhotoWeaving.App/PhotoWeaving.App.csproj -c Release -r win-x64 --self-contained true -o app-pack
+      # package id and version come from PhotoWeaving.App.csproj (Version, InstallerPackId); no signing
+      - name: Pack installer (Velopack)
+        run: |
+          $props = (dotnet msbuild src/PhotoWeaving.App/PhotoWeaving.App.csproj -getProperty:Version -getProperty:InstallerPackId | ConvertFrom-Json).Properties
+          if (-not $props.Version -or -not $props.InstallerPackId) { throw "Version or InstallerPackId missing in PhotoWeaving.App.csproj" }
+          $tools = Join-Path $env:RUNNER_TEMP 'vpk'
+          dotnet tool install vpk --version $env:VPK_VERSION --tool-path $tools
+          if ($LASTEXITCODE -ne 0) { throw "vpk $env:VPK_VERSION install failed" }
+          & (Join-Path $tools 'vpk.exe') pack --packId $props.InstallerPackId --packVersion $props.Version `
+            --packDir app-pack --mainExe PhotoWeaving.App.exe --packTitle $props.InstallerPackId --runtime win-x64 `
+            --noPortable --outputDir installer --skip-updates --legacyConsole --yes
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack exited with $LASTEXITCODE" }
+          Get-ChildItem installer -File | ForEach-Object { Write-Host "$($_.Name) $([math]::Round($_.Length / 1MB, 1)) MB" }
+          $setup = @(Get-ChildItem installer -Filter '*-Setup.exe')
+          if ($setup.Count -ne 1) { throw "expected one *-Setup.exe in installer, found $($setup.Count)" }
+          "PACK_ID=$($props.InstallerPackId)" >> $env:GITHUB_ENV
+          "PACK_VERSION=$($props.Version)" >> $env:GITHUB_ENV
+          "SETUP_EXE=$($setup[0].FullName)" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-installer-win-x64
+          path: installer/
+          retention-days: 7
+      - name: Install silently, start installed App.exe, uninstall
+        run: |
+          . ./.github/scripts/start-app.ps1
+          $root = Join-Path $env:LOCALAPPDATA $env:PACK_ID
+          function Show-Logs {
+            foreach ($dir in @($root, $env:TEMP)) {
+              Get-ChildItem $dir -Filter 'velopack*.log' -File -ErrorAction SilentlyContinue | ForEach-Object {
+                Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 40 | Out-Host
+              }
+            }
+          }
+          function Invoke-Waited([string]$file, [string[]]$arguments, [int]$seconds) {
+            # Process.Start, not Start-Process: a Start-Process -PassThru object without -Wait can lose the exit code
+            $psi = [Diagnostics.ProcessStartInfo]::new($file)
+            foreach ($a in $arguments) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $p = [Diagnostics.Process]::Start($psi)
+            if (-not $p.WaitForExit($seconds * 1000)) { $p.Kill($true); return -1 }
+            return $p.ExitCode
+          }
+          $code = Invoke-Waited $env:SETUP_EXE @('--silent') 180
+          if ($code -ne 0) {
+            Show-Logs
+            Write-Host "::error title=Installer::Setup.exe --silent exited with $code (-1: no exit within 180 s)"
+            exit 1
+          }
+          $exe = Join-Path $root 'current\PhotoWeaving.App.exe'
+          if (-not (Test-Path $exe)) {
+            Show-Logs
+            Get-ChildItem $root -Recurse -Depth 1 -ErrorAction SilentlyContinue | ForEach-Object FullName | Out-Host
+            Write-Host "::error title=Installer::installed App.exe not found at $exe"
+            exit 1
+          }
+          # Setup may start the freshly installed App (first run, no --exit-after); that instance is stopped so the
+          # checked start below is the only one
+          Start-Sleep -Seconds 5
+          Get-Process -Name 'PhotoWeaving.App' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" } | ForEach-Object {
+            Write-Host "stopping App started by Setup (pid $($_.Id))"
+            $_.Kill($true); $_.WaitForExit(10000) | Out-Null
+          }
+          $installed = Start-App $exe 'installed' (Join-Path $env:RUNNER_TEMP 'app-installed') @()
+          if ($installed['single_file'] -ne 'no') {
+            Write-Host "::warning title=Installer::installed App reports single_file=$($installed['single_file']), expected the folder layout"
+          }
+          Write-Host "::notice title=Installer::$env:PACK_ID $env:PACK_VERSION installed silently to $root and started: result=$($installed['result']), render_mode=$($installed['render_mode'])"
+          $update = Join-Path $root 'Update.exe'
+          $code = Invoke-Waited $update @('--uninstall', '--silent') 120
+          if ($code -ne 0 -or (Test-Path $exe)) {
+            Show-Logs
+            Write-Host "::warning title=Installer::Update.exe --uninstall --silent exited with $code, App.exe still present: $(Test-Path $exe)"
+          } else {
+            Write-Host "::notice title=Installer::uninstalled silently (Update.exe --uninstall --silent)"
           }
 
   # export time 108 Mpx (2 sources, JPEG; CI threshold 144 s without Bezier) and 150 Mpx (4 sources,

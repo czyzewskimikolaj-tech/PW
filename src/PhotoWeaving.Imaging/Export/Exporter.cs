@@ -65,7 +65,14 @@ public static class Exporter
         {
             foreach (var p in plans)
             {
-                File.Move(p.TempPath, p.FinalPath, overwrite: true);
+                try
+                {
+                    File.Move(p.TempPath, p.FinalPath, overwrite: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new ExportWriteException(p.FinalPath, e);
+                }
                 files.Add(new ExportedFile(p.FinalPath, p.Target.Format, p.Width, p.Height, new FileInfo(p.FinalPath).Length));
             }
         }
@@ -148,7 +155,7 @@ public static class Exporter
         }
         catch (Exception e)
         {
-            store.Fail(tiff.ReadFailure is not null ? Unwrap(tiff.ReadFailure) : e);
+            store.Fail(tiff.ReadFailure is not null ? Unwrap(tiff.ReadFailure) : new ExportWriteException(plan.FinalPath, e, LowOnSpace(plan.TempPath)));
         }
         finally
         {
@@ -160,6 +167,23 @@ public static class Exporter
     // A read that failed because the export stopped carries the original failure as inner exception.
     private static Exception Unwrap(Exception e) =>
         e is OperationCanceledException { InnerException: { } inner } && e.Message == "export stopped" ? inner : e;
+
+    // Below this much free space a failed encoder write is taken as a full disk; one encoder buffer is far smaller.
+    private const long LowSpaceBytes = 16L * 1024 * 1024;
+
+    /// <summary>Whether the volume of <paramref name="path"/> is nearly full; false when the free space cannot be read.</summary>
+    private static bool LowOnSpace(string path)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(path);
+            return dir is not null && new DriveInfo(dir).AvailableFreeSpace < LowSpaceBytes;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private static void TryDelete(string path)
     {

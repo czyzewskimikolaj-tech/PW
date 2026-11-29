@@ -43,7 +43,9 @@ public sealed class RepeatStabilityTests(ITestOutputHelper output)
     /// </summary>
     private const int SourceUpscale = 5;
 
+    // Long end-to-end check: kept out of the quick run, CI runs every category.
     [Fact]
+    [Trait("Category", "Slow")]
     public void Project_lifecycles_do_not_leak_memory_or_files() =>
         IsolatedProcess.Run(output, typeof(RepeatStabilityTests), nameof(ProjectCyclesScenario), TimeSpan.FromMinutes(3));
 

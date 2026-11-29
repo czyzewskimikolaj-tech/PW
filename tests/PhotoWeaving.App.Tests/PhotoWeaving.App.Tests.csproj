@@ -22,7 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\PhotoWeaving.App\PhotoWeaving.App.csproj" />
-    <!-- CPU export of the same scene as the reference of the preview colour tests. -->
+    <!-- Cli commands in-process: the export of the same project as the reference of the export view model tests. -->
     <ProjectReference Include="..\..\src\PhotoWeaving.Cli\PhotoWeaving.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -103,6 +103,29 @@ public sealed class AvaloniaProjectDialogs(Window owner) : IProjectDialogs
 
     public async Task ShowMessageAsync(string title, string message) =>
         await PromptWindow.ShowAsync(owner, title, message, [Localizer.Instance["Dialog_OK"]]);
+
+    public Task<string?> PickExportFolderAsync(string currentFolder) =>
+        PickFolderAsync(Localizer.Instance["Dialog_ExportFolder_Title"], currentFolder);
+
+    public Task<string?> PickCacheDirectoryAsync(string currentDirectory) =>
+        PickFolderAsync(Localizer.Instance["Dialog_CacheFolder_Title"], currentDirectory);
+
+    public async Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Dialog_Overwrite_Text"],
+            string.Join(Environment.NewLine, fileNames));
+        var choice = await PromptWindow.ShowAsync(owner, Localizer.Instance["Dialog_Overwrite_Title"], text,
+            [Localizer.Instance["Dialog_Replace"], Localizer.Instance["Dialog_Cancel"]]);
+        return choice == 0;
+    }
+
+    private async Task<string?> PickFolderAsync(string title, string start)
+    {
+        var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
+        if (Directory.Exists(start)) options.SuggestedStartLocation = await owner.StorageProvider.TryGetFolderFromPathAsync(start);
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(options);
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
 }
 
 /// <summary>Small modal window: a message and a row of buttons; returns the index of the clicked button, -1 when closed.</summary>

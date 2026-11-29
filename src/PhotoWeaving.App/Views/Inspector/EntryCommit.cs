@@ -4,13 +4,14 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using PhotoWeaving.App.Localization;
 
 namespace PhotoWeaving.App.Views.Inspector;
 
 /// <summary>
 /// Typed entry applied as one edit. The value binding of the field (<see cref="NumericUpDown.Value"/> or
 /// <see cref="TextBox.Text"/>) must use <c>UpdateSourceTrigger=Explicit</c>: this behaviour is the only writer. It commits
-/// on Enter and on focus loss and restores the source value on Esc; a rejected entry is reset too. Spinner arrows
+/// on Enter and on focus loss and restores the source value on Esc; a rejected or malformed entry is reset too. Spinner arrows
 /// (buttons, keyboard arrows, wheel) still apply each step at once.
 /// <para>
 /// Window commands commit the focused field first (<see cref="CommitFocused"/>). A field detached from
@@ -112,7 +113,7 @@ public static class EntryCommit
     public static void Commit(Control control)
     {
         if (TopLevel.GetTopLevel(control) is null) return;
-        if (IsPending(control)) Binding(control)?.UpdateSource();
+        if (IsPending(control) && !IsMalformed(control)) Binding(control)?.UpdateSource();
         Revert(control);
     }
 
@@ -122,11 +123,18 @@ public static class EntryCommit
         Binding(control)?.UpdateTarget();
         // UpdateTarget leaves the text alone when the typed text did not parse (the value never changed).
         if (control is NumericUpDown field)
-            field.Text = field.Value is { } v ? v.ToString(field.FormatString, field.NumberFormat) : "";
+            field.Text = NumberEntry.FormatValue(field);
         control.SetValue(TypedProperty, false);
     }
 
     private static bool IsPending(Control control) => control.GetValue(TypedProperty);
+
+    /// <summary>
+    /// Typed number text that does not parse as a whole ("1.000,5"): the field keeps the value of its last parsable
+    /// prefix, which must not be written.
+    /// </summary>
+    private static bool IsMalformed(Control control) =>
+        control is NumericUpDown { Text: { } text } && !string.IsNullOrWhiteSpace(text) && !NumberText.TryParse(text, out _);
 
     private static Control? FocusedField(TopLevel root)
     {

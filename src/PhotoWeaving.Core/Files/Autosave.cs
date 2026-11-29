@@ -93,7 +93,23 @@ public sealed class Autosave
         var now = _clock.GetUtcNow();
         if (now - _last < Interval) return AutosaveOutcome.NotDue;
         _last = now;
+        return Write(current);
+    }
 
+    /// <summary>
+    /// Writes the recovery file now when <paramref name="current"/> has unsaved changes not yet written, without waiting for
+    /// <see cref="Interval"/> (e.g. before the application ends after an unexpected error). Never deletes files.
+    /// </summary>
+    public AutosaveOutcome Flush(Project current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        if (Same(current, _saved) || Same(current, _autosaved)) return AutosaveOutcome.NoChanges;
+        _last = _clock.GetUtcNow();
+        return Write(current);
+    }
+
+    private AutosaveOutcome Write(Project current)
+    {
         var (path, baseDirectory) = Target();
         try
         {

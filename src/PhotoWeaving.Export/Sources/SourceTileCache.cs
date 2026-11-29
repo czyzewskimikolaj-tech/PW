@@ -1,4 +1,4 @@
-namespace PhotoWeaving.Cli.Sources;
+namespace PhotoWeaving.Export.Sources;
 
 internal readonly record struct SourceTileKey(int Image, int Tile);
 

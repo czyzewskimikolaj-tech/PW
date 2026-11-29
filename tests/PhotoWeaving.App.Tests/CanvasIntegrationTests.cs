@@ -178,7 +178,7 @@ public class CanvasIntegrationTests
     /// <summary>Label text before the value at <paramref name="index"/> in the status bar (zoom, canvas size, cache).</summary>
     private static string? StatusLabel(MainWindow window, int index)
     {
-        var panel = (StackPanel)window.StatusBarArea.Child!;
+        var panel = (Panel)window.StatusBarArea.Child!;
         return panel.Children.OfType<TextBlock>().Where(t => !t.Classes.Contains("value")).ElementAt(index).Text;
     }
 
@@ -347,5 +347,8 @@ public class CanvasIntegrationTests
         public Task<SaveChangesAnswer> AskSaveChangesAsync(string projectName) => Task.FromResult(SaveChangesAnswer.Discard);
         public Task<RecoveryAnswer> AskRecoverAsync(RecoveryCandidate candidate) => Task.FromResult(RecoveryAnswer.Later);
         public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
+        public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
+        public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
+        public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
     }
 }

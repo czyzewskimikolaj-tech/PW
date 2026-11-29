@@ -1,6 +1,6 @@
 using NetVips;
 using PhotoWeaving.App.ViewModels;
-using PhotoWeaving.Cli.Export;
+using PhotoWeaving.Export;
 using PhotoWeaving.Core.Files;
 using PhotoWeaving.Core.Geometry;
 using PhotoWeaving.Core.Model;
