@@ -45,6 +45,9 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
     private (EditGroup Group, Action Close)? _settling;
     private bool _continuingSettling;
 
+    /// <summary>Clock of the autosave and of the timed gestures that settle after a pause (Ctrl + wheel).</summary>
+    public TimeProvider Clock => _clock;
+
     public ProjectViewModel(AppSettings settings, IProjectDialogs dialogs, TimeProvider? clock = null,
         SettingsStore? settingsStore = null)
     {

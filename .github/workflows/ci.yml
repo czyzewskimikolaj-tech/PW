@@ -5,7 +5,9 @@ name: ci
 # name, and the tests run there, on free public runners. In PW only the test jobs run.
 on:
   push:
-    # any branch; only commits that change the snapshot (or the snapshot tooling) start a run
+    # any branch (tags excluded: a branch filter alone does not match tag pushes); only commits that change the
+    # snapshot (or the snapshot tooling) start a run
+    branches: ['**']
     paths:
       - 'src/**'
       - 'tests/**'

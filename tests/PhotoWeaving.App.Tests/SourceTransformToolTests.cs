@@ -87,7 +87,11 @@ public sealed class SourceTransformToolTests
         for (var i = 0; i < 3; i++) window.MouseWheel(cursor, new Vector(0, 1), RawInputModifiers.Control);
         Assert.True(t.Tool.IsWheelGesture);
         Assert.True(canvas.IsInteracting);
-        t.Tool.CommitWheel();
+        t.Clock.Advance(SourceTransformTool.WheelSettle - TimeSpan.FromMilliseconds(1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(t.Tool.IsWheelGesture);
+        t.SettleWheel();
+        Assert.False(t.Tool.IsWheelGesture);
         Assert.False(canvas.IsInteracting);
         Assert.Equal(start.Scale * 0.6 * Math.Pow(SourceTransformTool.WheelScaleStep, 3), t.Transform.Scale, 1e-6);
         var stays = SourcePixel(t, pivot);
@@ -127,7 +131,7 @@ public sealed class SourceTransformToolTests
         Assert.False(t.Tool.IsWheelGesture);
         Assert.False(canvas.IsInteracting);
         t.Panels.Editor.Apply(p => ProjectEdits.SetSourceTransform(p, t.Id, wheeled with { RotationDeg = wheeled.RotationDeg + 5 }));
-        t.Tool.CommitWheel(); // the settle timer tick
+        t.SettleWheel(); // the settle timer tick
         t.Panels.Editor.EndDrag();
 
         Assert.Equal(undo + 2, t.Vm.UndoCount);
@@ -151,7 +155,7 @@ public sealed class SourceTransformToolTests
         t.Panels.Editor.EndDrag();
         Assert.False(t.Tool.IsWheelGesture);
         Assert.False(canvas.IsInteracting);
-        t.Tool.CommitWheel();
+        t.SettleWheel();
 
         Assert.Equal(undo + 1, t.Vm.UndoCount);
         Assert.True(t.Vm.Undo());
@@ -188,7 +192,7 @@ public sealed class SourceTransformToolTests
         Assert.False(t.Tool.IsWheelGesture);
         Assert.False(canvas.IsInteracting);
         Assert.Equal(30, t.Transform.RotationDeg, 1e-9);
-        t.Tool.CommitWheel(); // the late settle timer tick
+        t.SettleWheel(); // the late settle timer tick
 
         Assert.Equal(undo + 2, t.Vm.UndoCount);
         Assert.True(t.Vm.Undo());
@@ -215,7 +219,7 @@ public sealed class SourceTransformToolTests
         Assert.False(canvas.IsInteracting);
         Assert.Equal(start, t.Transform);
         Assert.Equal(undo, t.Vm.UndoCount);
-        t.Tool.CommitWheel(); // the late settle timer tick
+        t.SettleWheel(); // the late settle timer tick
 
         Assert.True(t.Vm.RedoCommand.CanExecute(null));
         t.Vm.RedoCommand.Execute(null);
@@ -265,16 +269,25 @@ public sealed class SourceTransformToolTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private sealed record Fixture(ProjectViewModel Vm, PanelsViewModel Panels, SourceTransformTool Tool, SourceId Id)
+    private sealed record Fixture(ProjectViewModel Vm, PanelsViewModel Panels, SourceTransformTool Tool, SourceId Id, ManualClock Clock)
     {
         public SourceTransform Transform => Vm.Project.Sources.First(s => s.Id == Id).Transform;
+
+        /// <summary>The settle pause after the last wheel notch passes on the project clock; its tick runs on the UI thread.</summary>
+        public void SettleWheel()
+        {
+            Clock.Advance(SourceTransformTool.WheelSettle);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     /// <summary>Window 640×400 with the canvas and the tool; the source is selected and placed with "Dopasuj" (all handles visible).</summary>
     private static void WithTool(Action<Fixture, Window, PreviewCanvas> body) => Ui.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("pw-trn2-");
-        var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new PanelsTests.NoDialogs());
+        // The wheel settle pause runs on this clock: a slow machine cannot split one wheel gesture in two.
+        var clock = new ManualClock();
+        var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new PanelsTests.NoDialogs(), clock);
         var panels = new PanelsViewModel(vm);
         SourceId id = default;
         vm.ApplyEdit(p => ProjectEdits.AddSource(ProjectEdits.SetCanvas(p, Core.Model.Canvas.TryCreate(300, 200).Canvas!),
@@ -289,7 +302,7 @@ public sealed class SourceTransformToolTests
         Dispatcher.UIThread.RunJobs();
         try
         {
-            body(new Fixture(vm, panels, tool, id), window, canvas);
+            body(new Fixture(vm, panels, tool, id, clock), window, canvas);
         }
         finally
         {

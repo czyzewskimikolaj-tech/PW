@@ -189,6 +189,9 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
         var up = field.GetVisualDescendants().OfType<RepeatButton>().First(b => b.Name == "PART_IncreaseButton");
         var rect = LayoutInspector.RectIn(up, window)!.Value;
         int before = vm.UndoCount;
+        // The held arrow repeats on a wall-clock timer, so the number of steps depends on how long the press lasts.
+        var spins = 0;
+        field.Spinned += (_, e) => { if (e.Direction == SpinDirection.Increase) spins++; };
 
         window.MouseDown(rect.Center, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
@@ -198,7 +201,8 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
         window.MouseUp(rect.Center, MouseButton.Left);
         PanelsTests.Settle(window);
 
-        Assert.Equal(3, vm.Project.Sources[0].Transform.RotationDeg);
+        Assert.True(spins >= 1, "the press on the arrow did not spin the field");
+        Assert.Equal((double)(spins * field.Increment + 2m), vm.Project.Sources[0].Transform.RotationDeg);
         Assert.Equal(before + 1, vm.UndoCount);
     });
 
