@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 
@@ -20,6 +21,16 @@ public partial class ExportWindow : Window
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// Raised before the export command runs. The colour field writes its text on focus loss, and Enter starts the
+    /// export while the field still has the focus, so the typed text is written first.
+    /// </summary>
+    private void OnStartClick(object? sender, RoutedEventArgs e)
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox box)
+            BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty)?.UpdateSource();
+    }
 
     /// <summary>Limits the size of <paramref name="window"/> to the working area of its screen (DIP).</summary>
     internal static void FitToScreen(Window window)

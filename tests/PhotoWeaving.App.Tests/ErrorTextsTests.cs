@@ -53,6 +53,15 @@ public sealed class ErrorTextsTests
         Assert.Equal(3, texts.Distinct().Count());
     });
 
+    /// <summary>The encoder reports a full disk only as a general save error; the free space found then decides.</summary>
+    [Fact]
+    public void Encoder_failure_on_a_full_volume_has_the_disk_full_text() => Ui.Run(() =>
+    {
+        var diskFull = ExportCases().Single(c => (string)c[0] == "disk full")[1];
+        var encoder = new ExportWriteException(Target, new InvalidOperationException("unable to call pngsave"), diskFull: true);
+        Assert.Equal(ErrorTexts.Export((Exception)diskFull), ErrorTexts.Export(encoder));
+    });
+
     [Fact]
     public void Unknown_export_failure_writes_its_type_to_the_error_log() => Ui.Run(() =>
     {

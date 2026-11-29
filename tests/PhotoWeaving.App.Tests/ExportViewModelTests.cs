@@ -16,6 +16,22 @@ public class ExportViewModelTests
 {
     // ---- texts ----
 
+    [Fact]
+    public void Cache_limit_past_the_largest_size_is_capped_without_an_error() => ProjectWorld.Run(async w =>
+    {
+        var settings = w.Vm.CreateCacheSettings();
+        settings.Unit = CacheLimitUnit.Gigabytes;
+        foreach (decimal limit in new[] { 1e23m, decimal.MaxValue })
+        {
+            settings.Limit = limit;
+            Assert.Equal(long.MaxValue / 2, settings.LimitBytes);
+            Assert.True(settings.CanApply);
+        }
+        settings.Limit = 2;
+        Assert.Equal(2L << 30, settings.LimitBytes);
+        await Task.CompletedTask;
+    });
+
     /// <summary>Every reason that blocks a target, and every reason full resolution is unavailable, reads in both
     /// languages, with its numbers filled in and no missing resource.</summary>
     [Fact]
@@ -144,6 +160,44 @@ public class ExportViewModelTests
         Assert.Empty(export.Results);
         Assert.Null(export.ErrorText);
         Assert.Equal(Localizer.Instance["Export_Status_Cancelled"], export.StatusText);
+    });
+
+    // ---- file names ----
+
+    /// <summary>Versions that would get the same file name are numbered -2, -3; a file already in the folder is asked
+    /// about once, a refusal writes nothing and keeps the file, a consent replaces it.</summary>
+    [Fact]
+    public void Same_names_are_numbered_and_existing_files_are_asked_about() => ProjectWorld.Run(async w =>
+    {
+        var export = await ExportScene(w);
+        export.Targets[0].Format = ExportFormat.Png;
+        for (var i = 0; i < 3; i++)
+        {
+            var version = export.AddVersion();
+            version.Format = ExportFormat.Png;
+            version.LongSidePx = 100;
+        }
+        export.Refresh();
+        Assert.Empty(export.Blocks);
+        Assert.Equal(["weave.png", "weave-100px.png", "weave-100px-2.png", "weave-100px-3.png"], export.Targets.Select(t => t.FileName));
+
+        var existing = Path.Combine(export.Folder, "weave-100px-2.png");
+        File.WriteAllText(existing, "kept");
+        export.Refresh();
+        Assert.Equal(["weave-100px-2.png"], export.ExistingFiles);
+
+        w.Dialogs.ReplaceFiles = false;
+        Assert.False(await export.ExportAsync());
+        Assert.Equal(["weave-100px-2.png"], Assert.Single(w.Dialogs.OverwriteQuestions));
+        Assert.Equal(["weave-100px-2.png"], Directory.GetFiles(export.Folder).Select(Path.GetFileName));
+        Assert.Equal("kept", File.ReadAllText(existing));
+
+        w.Dialogs.ReplaceFiles = true;
+        Assert.True(await export.ExportAsync());
+        Assert.Equal(2, w.Dialogs.OverwriteQuestions.Count);
+        Assert.Equal(export.Targets.Select(t => t.FileName).Order(), Directory.GetFiles(export.Folder).Select(Path.GetFileName).Order()!);
+        using (var image = Image.NewFromFile(existing))
+            Assert.Equal(100, Math.Max(image.Width, image.Height));
     });
 
     // ---- UI thread ----

@@ -69,9 +69,7 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
         var inspector = (Control)window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll").Content!;
         inspector.IsVisible = false;
         Settle(window);
-        // The non-rendering Popup placeholder of a combo box (its popup opens in its own window), as in PanelsTests.
-        var problems = LayoutInspector.FindProblems(window, out int texts)
-            .Where(p => !p.StartsWith("Popup#PART_Popup ", StringComparison.Ordinal)).ToList();
+        var problems = LayoutInspector.FindProblems(window, out int texts);
         inspector.IsVisible = true;
         var sourceList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SourceList");
         problems.AddRange(PanelsTests.UnresolvedKeys(window).Select(t => $"unresolved key {t}"));

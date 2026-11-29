@@ -29,7 +29,7 @@ internal static class ErrorTexts
     {
         ExportBlockedException => Localizer.Instance["Export_Error_Blocked"],
         SourcesNotReadyException => Localizer.Instance["Export_Error_SourcesNotReady"],
-        ExportWriteException w => Format(WriteKey(w.InnerException), FileName(w.Path)),
+        ExportWriteException w => Format(w.DiskFull ? "Export_Error_DiskFull" : WriteKey(w.InnerException), FileName(w.Path)),
         ImportException i => Format("Export_Error_SourceRead", FileName(i.Path), SourceTexts.ImportError(i.Code)),
         PyramidCorruptException or CacheEntryCorruptException or CacheWriteException or InvalidDataException =>
             Localizer.Instance["Export_Error_SourceData"],

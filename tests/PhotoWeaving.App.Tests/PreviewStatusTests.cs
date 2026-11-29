@@ -108,6 +108,19 @@ public sealed class PreviewStatusTests
                 Dispatcher.UIThread.RunJobs();
             }
             Assert.False(window.PreviewErrorText.IsVisible);
+
+            // A long list of failed files, set as the window sets it: shortened at the window edge, whole in the tooltip.
+            Localizer.Instance.SetCulture(Localizer.Polish);
+            string names = string.Join(Localizer.Instance["List_Separator"], Enumerable.Range(1, 12).Select(i => $"zdjecie-o-dlugiej-nazwie-{i}.tif"));
+            string text = string.Format(Localizer.Polish, Localizer.Instance["Preview_Error_Conversion"], names);
+            window.PreviewErrorText.Text = text;
+            ToolTip.SetTip(window.PreviewErrorText, text);
+            window.PreviewErrorText.IsVisible = window.PreviewErrorSeparator.IsVisible = true;
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Dispose();
+            var bar = LayoutInspector.FindProblems(window.StatusBarArea);
+            Assert.True(bar.Count == 0, string.Join("\n", bar));
+            Assert.True(window.PreviewErrorText.TextLayout.TextLines[0].HasCollapsed, "the long list is shortened");
+            Assert.True(LayoutInspector.RectIn(window.PreviewErrorText, window)!.Value.Right <= window.ClientSize.Width + 0.75);
         }
         finally
         {

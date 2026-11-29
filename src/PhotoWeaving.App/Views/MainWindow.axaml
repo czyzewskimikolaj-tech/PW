@@ -92,9 +92,10 @@
       </Grid>
     </Border>
 
-    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are). -->
+    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are).
+         The preview problem fills the rest and is shortened at the window edge (whole text in its tooltip). -->
     <Border x:Name="StatusBarArea" Classes="statusbar" DockPanel.Dock="Bottom">
-      <StackPanel Orientation="Horizontal" Spacing="4">
+      <DockPanel HorizontalSpacing="4">
         <TextBlock Text="{l:Tr Status_Zoom}" />
         <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         <Rectangle Classes="separatorV" Height="12" />
@@ -107,7 +108,7 @@
         <TextBlock x:Name="PendingValue" Classes="value" IsVisible="False" />
         <Rectangle x:Name="PreviewErrorSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PreviewErrorText" Classes="caption error" IsVisible="False" TextTrimming="CharacterEllipsis" />
-      </StackPanel>
+      </DockPanel>
     </Border>
 
     <!-- Left panel: sources and sets. -->

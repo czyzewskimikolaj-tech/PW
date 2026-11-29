@@ -169,9 +169,16 @@ jobs:
       - name: Restore
         run: dotnet restore PhotoWeaving.slnx
       - name: Build
+        id: build
         run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      # Imaging.Tests run once, in the next step; here its test host starts and matches no test
       - name: Test
-        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --filter "FullyQualifiedName!~PhotoWeaving.Imaging.Tests" --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # Imaging.Tests (pyramid builds and exports on all cores) alone: next to the other test projects on the
+      # same runner their source builds slow down 10-60x and outrun the waits of the tests.
+      - name: Test Imaging
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/PhotoWeaving.Imaging.Tests/PhotoWeaving.Imaging.Tests.csproj -c Release --no-build --logger "trx;LogFileName=windows-imaging.trx" --logger "console;verbosity=detailed" --results-directory TestResults
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -123,20 +124,18 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
             await CloseAsync(window.CacheSettingsDialog!, () => window.CacheSettingsDialog is null);
         });
 
-    public static TheoryData<string, string> Screens()
-    {
-        var data = new TheoryData<string, string>();
-        foreach (var variant in new[] { "1366x768", "1920x1080" })
-            foreach (var language in new[] { "pl", "en" })
-                data.Add(variant, language);
-        return data;
-    }
+    /// <summary>Maximised screens of <see cref="LayoutTests"/> the dialogs are checked on, one scene per language.</summary>
+    private static readonly string[] DialogScreens = ["1366x768", "1920x1080", "1920x1080-125", "1920x1080-150"];
 
-    /// <summary>Three files, one of them blocked with its reason; both windows fit the screen and cut nothing.</summary>
+    /// <summary>
+    /// Three files, one of them blocked with its reason; both windows fit every screen and cut nothing. Each window
+    /// stays open while it takes the scaling of each screen.
+    /// </summary>
     [Theory]
-    [MemberData(nameof(Screens))]
-    public void Export_and_cache_windows_fit_the_screen_without_cuts(string variant, string language) =>
-        WithExport(variant, language, export =>
+    [InlineData("pl")]
+    [InlineData("en")]
+    public void Export_and_cache_windows_fit_the_screen_without_cuts(string language) =>
+        WithExport("1366x768", language, export =>
         {
             export.BaseName = "splot";
             export.AddVersion();
@@ -148,21 +147,43 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
         {
             Assert.NotEmpty(w.Vm.Export.Blocks);
             Assert.False(dialog.ExportResultsArea.IsEffectivelyVisible);
-            AssertFits(dialog, variant, language, minTexts: 20);
-            if (variant == "1366x768" && language == "pl")
+            foreach (var variant in DialogScreens)
             {
-                using var frame = dialog.CaptureRenderedFrame();
-                Assert.NotNull(frame);
-                frame.Save(Path.Combine(Ui.SnapshotDir(), "EXP2-okno.png"), PngBitmapEncoderOptions.Default);
+                OnScreen(dialog, variant);
+                AssertFits(dialog, variant, language, minTexts: 20);
+                if (variant == "1366x768" && language == "pl")
+                {
+                    using var frame = dialog.CaptureRenderedFrame();
+                    Assert.NotNull(frame);
+                    frame.Save(Path.Combine(Ui.SnapshotDir(), "export-window.png"), PngBitmapEncoderOptions.Default);
+                }
             }
 
             _ = window.ShowCacheSettingsAsync();
             Settle(window);
             var cache = window.CacheSettingsDialog!;
-            Settle(cache);
-            AssertFits(cache, variant, language, minTexts: 5);
+            // A deep default folder (a user profile on Windows) must not widen the folder field past the window.
+            var settings = Assert.IsType<CacheSettingsViewModel>(cache.DataContext);
+            settings.Directory = Path.Combine(Path.GetTempPath(), string.Concat(Enumerable.Repeat("bardzo-dluga-sciezka-", 10)), "cache");
+            Assert.True(settings.Directory.Length >= 200);
+            foreach (var variant in DialogScreens)
+            {
+                OnScreen(cache, variant);
+                AssertFits(cache, variant, language, minTexts: 5);
+                Assert.True(LayoutInspector.RectIn(cache.CacheFolderBox, cache)!.Value.Right <= cache.ClientSize.Width - 16 + 0.75,
+                    "the folder field keeps the window's width");
+            }
             await CloseAsync(cache, () => window.CacheSettingsDialog is null);
         });
+
+    /// <summary><paramref name="dialog"/> at the scaling of screen <paramref name="variant"/>; its size in DIP does not depend on the main window.</summary>
+    private static void OnScreen(Window dialog, string variant)
+    {
+        var screen = LayoutTests.Screens[variant];
+        dialog.SetRenderScaling(screen.Scaling);
+        Settle(dialog);
+        Assert.Equal(screen.Scaling, dialog.RenderScaling);
+    }
 
     private void AssertFits(Window dialog, string variant, string language, int minTexts)
     {
@@ -170,15 +191,31 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
         output.WriteLine($"{dialog.GetType().Name} {variant} {language}: {dialog.ClientSize.Width:0.#}×{dialog.ClientSize.Height:0.#} DIP");
         Assert.True(dialog.ClientSize.Width <= screen.Width && dialog.ClientSize.Height <= screen.Height,
             $"{dialog.GetType().Name} {dialog.ClientSize} larger than the screen {screen}");
-        // The non-rendering Popup placeholder of a combo box (its popup opens in its own window), as in PanelsTests.
-        var problems = LayoutInspector.FindProblems(dialog, out int texts)
-            .Where(p => !p.StartsWith("Popup#PART_Popup ", StringComparison.Ordinal)).ToList();
+        var problems = LayoutInspector.FindProblems(dialog, out int texts);
         problems.AddRange(PanelsTests.UnresolvedKeys(dialog).Select(t => $"unresolved key {t}"));
         Assert.True(texts >= minTexts, $"Only {texts} texts inspected in {dialog.GetType().Name}");
         Assert.True(problems.Count == 0, $"{dialog.GetType().Name} {variant} {language}:\n" + string.Join("\n", problems));
     }
 
     // ---- helpers ----
+
+    [Fact]
+    public void Enter_in_the_colour_field_exports_with_the_typed_colour() => WithExport("1366x768", "en",
+        e => e.Targets[0].Format = ExportFormat.Jpeg, async (window, dialog, w) =>
+    {
+        var export = w.Vm.Export;
+        Assert.True(export.Targets[0].BackgroundRequired);
+        var row = dialog.ExportTargetsList.ContainerFromIndex(0)!;
+        var colour = row.GetVisualDescendants().OfType<TextBox>()
+            .Single(t => AutomationProperties.GetName(t) == Localizer.Instance["Export_BackgroundColor"]);
+        colour.Focus();
+        colour.Text = "#000000";
+        Settle(dialog);
+        Assert.NotEqual("#000000", export.Targets[0].BackgroundHex);
+        dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Equal("#000000", export.Targets[0].BackgroundHex);
+        await UiAsync.Until(() => !export.IsRunning && Directory.EnumerateFiles(export.Folder).Any(), "export finished");
+    });
 
     private static void WithExport(string variant, string language, Func<MainWindow, ExportWindow, ProjectWorld, Task> body) =>
         WithExport(variant, language, _ => { }, body);

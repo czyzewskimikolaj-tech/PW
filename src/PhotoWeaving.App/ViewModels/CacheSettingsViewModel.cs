@@ -65,10 +65,14 @@ public sealed class CacheSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Limit in bytes; null when the limit is missing or not positive.</summary>
-    public long? LimitBytes => _limit is > 0 and var l
-        ? (long)Math.Min(long.MaxValue / 2, Math.Round(l * (_unit == CacheLimitUnit.Gigabytes ? GiB : MiB)))
-        : null;
+    /// <summary>Limit in bytes; null when the limit is missing or not positive. A limit past the largest size is capped.</summary>
+    public long? LimitBytes => _limit is > 0 and var l ? Bytes(l, _unit == CacheLimitUnit.Gigabytes ? GiB : MiB) : null;
+
+    private const long MaxLimitBytes = long.MaxValue / 2;
+
+    // Compared before multiplying: the product of a very large entry would not fit in a decimal.
+    private static long Bytes(decimal amount, long unit) =>
+        amount >= (decimal)MaxLimitBytes / unit ? MaxLimitBytes : (long)Math.Round(amount * unit);
 
     /// <summary>Why the settings cannot be applied; null when they can.</summary>
     public string? ErrorText => _directory.Trim().Length == 0 || !Path.IsPathFullyQualified(_directory.Trim())

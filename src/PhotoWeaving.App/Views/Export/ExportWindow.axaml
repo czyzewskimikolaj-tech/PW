@@ -38,7 +38,7 @@
         <Button x:Name="CancelExportButton" Content="{l:Tr Export_CancelRun}" Command="{Binding CancelCommand}"
                 IsVisible="{Binding IsRunning}" />
         <Button x:Name="StartExportButton" Classes="accent" Content="{l:Tr Export_Start}" Command="{Binding ExportCommand}"
-                IsDefault="True" />
+                IsDefault="True" Click="OnStartClick" />
         <Button x:Name="CloseExportButton" Content="{l:Tr Export_Close}" Click="OnCloseClick" IsCancel="True" />
       </StackPanel>
     </Grid>
