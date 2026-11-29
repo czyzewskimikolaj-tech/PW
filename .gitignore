@@ -84,3 +84,6 @@ desktop.ini
 .mcp.json
 *.bak*
 __pycache__/
+
+# generated end-to-end test images (large)
+**/e2e/zrodla/
