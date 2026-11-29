@@ -66,7 +66,8 @@ public sealed class SourceTransformTool : ICanvasTool
     private readonly ProjectViewModel _project;
     private readonly PanelsViewModel _panels;
     private readonly ICanvasViewport _viewport;
-    private readonly DispatcherTimer _wheelTimer;
+    private ITimer? _wheelTimer;
+    private int _wheelNotch;
     private Gesture? _gesture;
     private EditGroup? _wheelGroup;
     private bool _disposed;
@@ -76,8 +77,6 @@ public sealed class SourceTransformTool : ICanvasTool
         _project = project ?? throw new ArgumentNullException(nameof(project));
         _panels = panels ?? throw new ArgumentNullException(nameof(panels));
         _viewport = viewport ?? throw new ArgumentNullException(nameof(viewport));
-        _wheelTimer = new DispatcherTimer { Interval = WheelSettle };
-        _wheelTimer.Tick += (_, _) => CommitWheel();
         _panels.PropertyChanged += OnPanelsPropertyChanged;
         _project.ProjectChanged += OnProjectChanged;
     }
@@ -233,8 +232,7 @@ public sealed class SourceTransformTool : ICanvasTool
             _wheelGroup = _project.BeginSettlingEdit(CommitWheel);
             _viewport.BeginInteraction();
         }
-        _wheelTimer.Stop();
-        _wheelTimer.Start();
+        RestartWheelTimer();
         _project.ContinueSettlingEdit(_wheelGroup,
             () => _panels.Editor.Apply(proj => ProjectEdits.SetSourceTransform(proj, source.Id, next)));
         return true;
@@ -243,11 +241,24 @@ public sealed class SourceTransformTool : ICanvasTool
     /// <summary>Closes a running Ctrl + wheel gesture (also done <see cref="WheelSettle"/> after the last notch).</summary>
     public void CommitWheel()
     {
-        _wheelTimer.Stop();
+        _wheelTimer?.Dispose();
+        _wheelTimer = null;
         if (_wheelGroup is not { } group) return;
         _wheelGroup = null;
         _project.EndEdit(group);
         _viewport.EndInteraction();
+    }
+
+    /// <summary>Starts the settle pause again on the project clock. A tick of an earlier notch that is already queued on
+    /// the UI thread finds a newer notch number and does nothing.</summary>
+    private void RestartWheelTimer()
+    {
+        _wheelTimer?.Dispose();
+        var notch = ++_wheelNotch;
+        _wheelTimer = _project.Clock.CreateTimer(_ => Dispatcher.UIThread.Post(() =>
+        {
+            if (notch == _wheelNotch) CommitWheel();
+        }, DispatcherPriority.Background), null, WheelSettle, Timeout.InfiniteTimeSpan);
     }
 
     private SourceTransform Rotated(Gesture g, Point p, bool snap)

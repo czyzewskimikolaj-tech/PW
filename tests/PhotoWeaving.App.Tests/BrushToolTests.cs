@@ -130,7 +130,7 @@ public sealed class BrushToolTests
         Assert.Equal(undo, t.Vm.UndoCount);
     });
 
-    /// <summary>Decision 14: the radius is in screen DIP, so at 2:1 a brush of 2r covers what r covers at 1:1.</summary>
+    /// <summary>The radius is in screen DIP, so at 2:1 a brush of 2r covers what r covers at 1:1.</summary>
     [Fact]
     public void The_brush_radius_is_in_screen_DIP_at_zoom_2() => WithTool(2, [false, false], (t, window, canvas) =>
     {

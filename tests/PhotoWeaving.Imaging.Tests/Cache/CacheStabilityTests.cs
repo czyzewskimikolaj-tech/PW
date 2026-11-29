@@ -4,7 +4,7 @@ using static PhotoWeaving.Imaging.Tests.Cache.CacheTestData;
 
 namespace PhotoWeaving.Imaging.Tests.Cache;
 
-/// <summary>Decision 41 (short stability tests): interrupted and damaged entries, descriptor leaks.</summary>
+/// <summary>Short stability tests: interrupted and damaged entries, descriptor leaks.</summary>
 public class CacheStabilityTests
 {
     [Fact]

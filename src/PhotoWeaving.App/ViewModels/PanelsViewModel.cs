@@ -68,7 +68,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     public bool IsCanvasShown => ReferenceEquals(_content, Canvas);
 
     /// <summary>
-    /// The selection of the shown document changed and the right panel is about to switch its content (R4a-3): the
+    /// The selection of the shown document changed and the right panel is about to switch its content: the
     /// window commits a typed entry of the old content here. Not raised while the project itself is changing (an edit,
     /// undo or a replaced document clears the selection before <see cref="ProjectViewModel.ProjectChanged"/>).
     /// </summary>

@@ -11,7 +11,7 @@ using static PhotoWeaving.Imaging.Tests.Sources.SourcesTestSupport;
 
 namespace PhotoWeaving.Imaging.Tests.Sources;
 
-/// <summary>Decision 41 (short stability): repeated open/close with builds, reads while another source rebuilds.</summary>
+/// <summary>Short stability: repeated open/close with builds, reads while another source rebuilds.</summary>
 [Collection(ProcessMeasurementCollection.Name)]
 public class ProjectSourcesStabilityTests(ITestOutputHelper output)
 {
@@ -52,7 +52,7 @@ public class ProjectSourcesStabilityTests(ITestOutputHelper output)
         }
 
         // Warm-up to the plateau: in an earlier measurement the climb took up to 53 MB of the 64 MB margin after 3 cycles.
-        // Readings use LeakMeter: after a plain GC.Collect the GC kept 139-205 MB of free regions committed (Linux, E3b-CLI2),
+        // Readings use LeakMeter: after a plain GC.Collect the GC kept 139-205 MB of free regions committed (Linux),
         // which moved the RSS by more than the margin between runs without any leak.
         LeakMeter.Read();
         for (var i = 0; i < 8; i++) Cycle(i);

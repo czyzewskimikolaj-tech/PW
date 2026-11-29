@@ -1,16 +1,31 @@
 name: ci
 
+# One workflow file for two repositories. In the private development repository (czyzewskimikolaj-tech/PhotoWeavingApp)
+# only the snapshot job runs: it copies the code to the public repository czyzewskimikolaj-tech/PW, branch of the same
+# name, and the tests run there, on free public runners. In PW only the test jobs run.
 on:
   push:
-    branches: ['main', 'e*', 'claude/**']
-    # documentation-only commits do not spend CI minutes
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-  pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
+    # any branch (tags excluded: a branch filter alone does not match tag pushes); only commits that change the
+    # snapshot (or the snapshot tooling) start a run
+    branches: ['**']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/**'
+      - 'spikes/**'
+      - 'PhotoWeaving.slnx'
+      - 'global.json'
+      - '.gitattributes'
+      - '.gitignore'
+      - 'scripts/migawka-pw.sh'
+      - 'scripts/wzorce-migawki.txt'
+  # gpu_runs repeats the Linux GPU correctness step, each run on a fresh Xvfb, to show it is stable
+  workflow_dispatch:
+    inputs:
+      gpu_runs:
+        description: 'GPU correctness runs (1-10), each under its own xvfb-run'
+        required: false
+        default: '1'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -22,9 +37,34 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
+  # Private repository only. Copies src, tests, .github, spikes, PhotoWeaving.slnx, global.json, .gitattributes and
+  # .gitignore of the pushed commit to the branch of the same name in PW as one ordinary commit (no force push), after
+  # scanning them for personal data, local paths, references to project notes and secrets (scripts/wzorce-migawki.txt);
+  # one hit fails the job and nothing reaches PW. PW_SYNC_TOKEN: fine-grained token for PW only, Contents and Workflows
+  # read and write.
+  snapshot:
+    name: snapshot to PW
+    if: github.repository == 'czyzewskimikolaj-tech/PhotoWeavingApp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy, scan, push
+        env:
+          PW_SYNC_TOKEN: ${{ secrets.PW_SYNC_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          if [ -z "$PW_SYNC_TOKEN" ]; then echo "::error title=snapshot::secret PW_SYNC_TOKEN is not set"; exit 1; fi
+          bash scripts/migawka-pw.sh --ref "$GITHUB_SHA" --branch "$BRANCH" \
+            --repo "https://x-access-token:${PW_SYNC_TOKEN}@github.com/czyzewskimikolaj-tech/PW.git" \
+            --workdir "$RUNNER_TEMP/snapshot" | tee "$RUNNER_TEMP/snapshot.log"
+          summary="$(grep -E '^== (commit|no changes|pushed)' "$RUNNER_TEMP/snapshot.log" | tr '\n' ' ')"
+          echo "::notice title=snapshot to PW ($BRANCH)::$summary"
+
   linux:
     name: build + test (Linux)
-    if: github.event_name == 'push'
+    if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,14 +80,28 @@ jobs:
       - name: Test
         run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
       # the same SkSL on a GPU surface (Mesa llvmpipe, correctness only) against the CPU render
+      # Each GPU test opens and closes its own X connection. By default Xvfb resets the server when the last client
+      # disconnects, and an XOpenDisplay that lands inside that reset fails ("XOpenDisplay failed" on a random test);
+      # -noreset keeps the server up between tests. The screen argument is the xvfb-run default, restated because -s
+      # replaces it.
       - name: GPU correctness (llvmpipe, xvfb-run)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           PHOTOWEAVING_REQUIRE_GPU: "1"
+          GPU_RUNS: ${{ inputs.gpu_runs || '1' }}
         run: |
+          case "$GPU_RUNS" in [1-9]|10) ;; *) echo "::error title=GPU correctness::gpu_runs must be 1-10, got '$GPU_RUNS'"; exit 1 ;; esac
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri
-          xvfb-run -a dotnet test tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj -c Release --no-build --filter "Category=Gpu" --logger "trx;LogFileName=linux-gpu.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+          for run in $(seq "$GPU_RUNS"); do
+            code=0
+            xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet test tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj -c Release --no-build --filter "Category=Gpu" --logger "trx;LogFileName=linux-gpu-$run.trx" --logger "console;verbosity=detailed" --results-directory TestResults || code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "::error title=GPU correctness::run $run of $GPU_RUNS failed (exit $code)"
+              exit "$code"
+            fi
+            echo "::notice title=GPU correctness::run $run of $GPU_RUNS passed"
+          done
       # the App window opens under Xvfb, GPU request and --software, startup report read back.
       # Avalonia rejects llvmpipe for GLX (X11PlatformOptions.GlxRendererBlacklist) and silently renders Software;
       # the GPU run lifts that with AVALONIA_GLX_IGNORE_RENDERER_BLACKLIST=1 and should report render_mode=Glx.
@@ -94,7 +148,7 @@ jobs:
 
   windows:
     name: build + test (Windows)
-    if: github.event_name == 'pull_request'
+    if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -117,7 +171,7 @@ jobs:
   # published console Cli.exe started on Windows, export of a generated scene, result read back.
   windows-cli:
     name: Cli.exe publish + export (Windows)
-    if: github.event_name == 'pull_request'
+    if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -175,7 +229,7 @@ jobs:
   # GPU run is a ::warning::, not a failure.
   windows-app:
     name: App.exe publish + start (Windows)
-    if: github.event_name == 'pull_request'
+    if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
@@ -256,7 +310,7 @@ jobs:
   # TIFF 16, must finish). Process RAM is reported only; the threshold is measured on the laptop.
   windows-measure:
     name: measure ${{ matrix.name }} (Windows)
-    if: github.event_name == 'pull_request'
+    if: github.repository == 'czyzewskimikolaj-tech/PW'
     needs: windows-cli
     runs-on: windows-latest
     # no continue-on-error: a crashed or wrong export (150 Mpx must finish) fails the job; the time

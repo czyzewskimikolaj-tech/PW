@@ -6,7 +6,7 @@ namespace PhotoWeaving.App.Localization;
 /// <summary>
 /// XAML access to <see cref="Localizer"/>: <c>Text="{l:Tr Menu_Language}"</c>; follows language switches. A binding to the
 /// indexer of <see cref="Localizer.Instance"/>, which Avalonia observes through a weak <c>Item[]</c> subscription, so views
-/// released by templates leave nothing behind in the singleton (R3b-1).
+/// released by templates leave nothing behind in the singleton.
 /// </summary>
 public sealed class TrExtension(string key) : MarkupExtension
 {

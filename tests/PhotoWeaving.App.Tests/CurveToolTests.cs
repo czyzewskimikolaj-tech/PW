@@ -90,11 +90,7 @@ public sealed class CurveToolTests
         var onCurve = ToScreen(t, canvas, BezierPathEdits.PointAt(SCurve, 0, 0.5));
         Assert.Equal(CurvePart.Curve, t.Tool.HitTest(onCurve).Part);
         Assert.Equal(CurvePart.None, t.Tool.HitTest(onCurve + new Vector(0, 3 * CurveTool.CurveHitDip)).Part);
-        for (var i = 0; i < 2; i++)
-        {
-            window.MouseDown(onCurve, MouseButton.Left, RawInputModifiers.None);
-            window.MouseUp(onCurve, MouseButton.Left, RawInputModifiers.None);
-        }
+        DoubleClick(canvas, onCurve);
         Dispatcher.UIThread.RunJobs();
 
         var split = t.Path;
@@ -472,6 +468,27 @@ public sealed class CurveToolTests
         foreach (var p in path) window.MouseMove(p, modifiers | RawInputModifiers.LeftMouseButton);
         window.MouseUp(path[^1], MouseButton.Left, modifiers);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Two left clicks at <paramref name="at"/> (canvas DIP) raised on the canvas, the second with click count 2. The headless
+    /// window stamps its input with the wall clock, so two presses sent through it count as a double click only when the
+    /// machine gets from one to the other within the double-click time; here the click count is part of the events.
+    /// </summary>
+    private static void DoubleClick(PreviewCanvas canvas, Point at)
+    {
+        var root = TopLevel.GetTopLevel(canvas)!;
+        var position = canvas.TranslatePoint(at, root)!.Value;
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+        var pressed = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        var released = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased);
+        ulong timestamp = 0;
+        for (var clickCount = 1; clickCount <= 2; clickCount++)
+        {
+            canvas.RaiseEvent(new PointerPressedEventArgs(canvas, pointer, root, position, timestamp += 50, pressed, KeyModifiers.None, clickCount));
+            canvas.RaiseEvent(new PointerReleasedEventArgs(canvas, pointer, root, position, timestamp += 50, released, KeyModifiers.None, MouseButton.Left));
+            pointer.Capture(null); // the mouse device releases its implicit capture on button up
+        }
     }
 
     private sealed record Fixture(ProjectViewModel Vm, PanelsViewModel Panels, CurveTool Tool, StripSetId SetId)

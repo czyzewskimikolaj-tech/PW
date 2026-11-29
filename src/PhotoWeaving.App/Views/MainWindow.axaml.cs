@@ -323,7 +323,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Project command of the File and Edit menus and their shortcuts (R4a-1): commits the entry field with the focus
+    /// Project command of the File and Edit menus and their shortcuts: commits the entry field with the focus
     /// first, so Save, Save as, New, Open, Undo and Redo act on a document that already holds the typed value. Can run
     /// while an uncommitted entry is shown even when <see cref="Inner"/> cannot (Ctrl+Z after the first typed entry).
     /// </summary>
@@ -352,7 +352,7 @@ public partial class MainWindow : Window
     private async void OnClosingProject(object? sender, WindowClosingEventArgs e)
     {
         if (_closeConfirmed || Project is null) return;
-        EntryCommit.CommitFocused(this); // R4a-1: a typed entry counts as an unsaved change
+        EntryCommit.CommitFocused(this); // a typed entry counts as an unsaved change
         if (Project.TryCloseWithoutQuestion()) return;
         e.Cancel = true;
         if (!await Project.ConfirmCloseAsync()) return;
