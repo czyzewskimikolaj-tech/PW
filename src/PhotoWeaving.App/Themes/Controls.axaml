@@ -1,7 +1,8 @@
 <!-- Theme entry point: Fluent (compact, retinted dark palette) + token overrides + Pw class styles.
      Include once in Application.Styles instead of a bare FluentTheme; requires RequestedThemeVariant="Dark". -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:inspector="using:PhotoWeaving.App.Views.Inspector">
 
   <Styles.Resources>
     <ResourceDictionary>
@@ -249,6 +250,9 @@
   <Style Selector="Border.statusbar TextBlock.value">
     <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
   </Style>
+  <Style Selector="Border.statusbar TextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextError}" />
+  </Style>
   <Style Selector="Rectangle.separatorV">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="16" />
@@ -323,9 +327,10 @@
     <Setter Property="Spacing" Value="6" />
   </Style>
 
-  <!-- Numeric fields: right-aligned tabular digits. -->
+  <!-- Numeric fields: right-aligned tabular digits; comma or dot as the decimal separator. -->
   <Style Selector="NumericUpDown">
     <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="inspector:NumberEntry.IsEnabled" Value="True" />
   </Style>
   <Style Selector="NumericUpDown /template/ TextBox">
     <Setter Property="FontFeatures" Value="+tnum" />

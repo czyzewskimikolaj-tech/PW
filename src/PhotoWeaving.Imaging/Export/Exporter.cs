@@ -65,7 +65,14 @@ public static class Exporter
         {
             foreach (var p in plans)
             {
-                File.Move(p.TempPath, p.FinalPath, overwrite: true);
+                try
+                {
+                    File.Move(p.TempPath, p.FinalPath, overwrite: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new ExportWriteException(p.FinalPath, e);
+                }
                 files.Add(new ExportedFile(p.FinalPath, p.Target.Format, p.Width, p.Height, new FileInfo(p.FinalPath).Length));
             }
         }
@@ -148,7 +155,7 @@ public static class Exporter
         }
         catch (Exception e)
         {
-            store.Fail(tiff.ReadFailure is not null ? Unwrap(tiff.ReadFailure) : e);
+            store.Fail(tiff.ReadFailure is not null ? Unwrap(tiff.ReadFailure) : new ExportWriteException(plan.FinalPath, e));
         }
         finally
         {

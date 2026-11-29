@@ -15,7 +15,14 @@ public class CanvasTests
 {
     private const uint Surround = 0xFF181818; // Pw.Color.Canvas (grey: same in RGBA and BGRA)
 
-    private static (Window Window, PreviewCanvas Canvas) Open(CanvasScene scene, int width = 640, int height = 400)
+    // Raster frames cost in proportion to the drawn screen pixels: a small scene in a window just larger than the
+    // scene plus the fit margins keeps every redraw short.
+    private const int SceneWidth = 320;
+    private const int SceneHeight = 200;
+    private const int WindowWidth = SceneWidth + 40;
+    private const int WindowHeight = SceneHeight + 20;
+
+    private static (Window Window, PreviewCanvas Canvas) Open(CanvasScene scene, int width = WindowWidth, int height = WindowHeight)
     {
         var canvas = new PreviewCanvas { Scene = scene };
         var window = new Window { Width = width, Height = height, Content = canvas };
@@ -39,7 +46,7 @@ public class CanvasTests
 
     private static CanvasScene Demo(int sets = 2)
     {
-        var (project, sources) = DemoScene.Create(600, 400, sets);
+        var (project, sources) = DemoScene.Create(SceneWidth, SceneHeight, sets);
         return new CanvasScene(project, sources);
     }
 
@@ -53,9 +60,9 @@ public class CanvasTests
             Assert.Null(canvas.ViewModel.LastError);
             Assert.False(canvas.ViewModel.IsGpu);
             Assert.Equal(Surround, Pixel(frame, 2, 2));
-            var centre = Pixel(frame, 320, 200);
+            var centre = Pixel(frame, WindowWidth / 2, WindowHeight / 2);
             Assert.NotEqual(Surround, centre);
-            Assert.Equal((600, 400), (canvas.ViewModel.CanvasWidthPx, canvas.ViewModel.CanvasHeightPx));
+            Assert.Equal((SceneWidth, SceneHeight), (canvas.ViewModel.CanvasWidthPx, canvas.ViewModel.CanvasHeightPx));
             Assert.True(canvas.ViewModel.Zoom > 0.9 && canvas.ViewModel.Zoom < 1, $"fit zoom {canvas.ViewModel.Zoom}");
         }
         finally
@@ -70,7 +77,7 @@ public class CanvasTests
         var (window, canvas) = Open(Demo());
         try
         {
-            var cursor = new Point(200, 150);
+            var cursor = new Point(100, 75);
             var before = canvas.View!.Value;
             var anchor = canvas.ScreenToCanvas(cursor);
             window.MouseMove(cursor, RawInputModifiers.None);
@@ -100,7 +107,7 @@ public class CanvasTests
         try
         {
             var before = canvas.View!.Value;
-            var start = new Point(300, 200);
+            var start = new Point(150, 110);
             var button = space ? MouseButton.Left : MouseButton.Middle;
             window.MouseMove(start, RawInputModifiers.None);
             if (space) window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
@@ -170,8 +177,8 @@ public class CanvasTests
             Assert.Equal(fit, canvas.View!.Value.Zoom, 12);
             var view = canvas.View!.Value;
             var (w, h) = (view.ViewportWidth, view.ViewportHeight);
-            Assert.Equal(w / 2.0, view.PanX + 600 * view.Zoom / 2, 6);
-            Assert.Equal(h / 2.0, view.PanY + 400 * view.Zoom / 2, 6);
+            Assert.Equal(w / 2.0, view.PanX + SceneWidth * view.Zoom / 2, 6);
+            Assert.Equal(h / 2.0, view.PanY + SceneHeight * view.Zoom / 2, 6);
         }
         finally
         {

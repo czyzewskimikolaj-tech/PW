@@ -61,6 +61,9 @@ public sealed class ProjectCanvasScene : ICanvasSceneSource, IDisposable
     /// <summary>The last failed colour conversion of a proxy (the proxy is shown unconverted); null when none failed.</summary>
     public Exception? ConversionError { get; private set; }
 
+    /// <summary>Sources whose proxy is shown unconverted because its colour conversion failed.</summary>
+    public IReadOnlyCollection<SourceId> FailedConversions => _failed.Keys;
+
     public event EventHandler? SceneChanged;
 
     public void Dispose()

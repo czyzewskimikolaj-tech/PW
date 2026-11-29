@@ -90,8 +90,8 @@ public sealed class EntryCommitTests
         var box = FieldText(window, "SourceInspector_Scale");
         int before = vm.UndoCount;
 
-        // The field parses and shows numbers in the machine culture (NumericUpDown.NumberFormat): "0,5" on pl-PL, "0.5" on en-US.
-        var half = 0.5.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        // The field accepts comma and dot and shows numbers with the separator of the interface language.
+        var half = 0.5.ToString(Localizer.Instance.Culture);
         Type(window, box, half);
         Assert.False(panels.Editor.HasError);
         Press(window, Key.Enter);

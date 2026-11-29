@@ -161,6 +161,11 @@
   <data name="ProjectFile_Error_NewerVersion" xml:space="preserve"><value>zapisany w nowszej wersji PhotoWeaving</value></data>
   <data name="ProjectFile_Error_Corrupt" xml:space="preserve"><value>plik jest uszkodzony</value></data>
   <data name="ProjectFile_Error_InvalidModel" xml:space="preserve"><value>projekt zawiera nieprawidłowe wartości</value></data>
+  <data name="Export_Error_WriteFile" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: sprawdź dostęp do folderu i wolne miejsce na dysku.</value></data>
+  <data name="Export_Error_WriteDenied" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: brak dostępu do pliku lub folderu albo plik jest otwarty w innym programie.</value></data>
+  <data name="Export_Error_DiskFull" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: brak miejsca na dysku.</value></data>
+  <data name="Export_Error_SourceRead" xml:space="preserve"><value>Nie udało się odczytać źródła {0}: {1}.</value></data>
+  <data name="Export_Error_SourceData" xml:space="preserve"><value>Nie udało się odczytać źródła albo jego danych w pamięci podręcznej.</value></data>
   <data name="ProjectFile_Error_WriteFailed" xml:space="preserve"><value>nie można zapisać pliku</value></data>
   <data name="ProjectFile_Error_TargetIsSource" xml:space="preserve"><value>to zdjęcie źródłowe projektu, którego aplikacja nigdy nie nadpisuje. Wybierz inną nazwę.</value></data>
   <data name="Status_CacheUsage" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -204,6 +209,8 @@
   <data name="Unit_Cm" xml:space="preserve"><value>cm</value></data>
   <data name="Unit_Percent" xml:space="preserve"><value>%</value></data>
   <data name="Unit_Degree" xml:space="preserve"><value>°</value></data>
+  <data name="Preview_Error_Render" xml:space="preserve"><value>Podgląd nie mógł narysować płótna.</value></data>
+  <data name="Preview_Error_Conversion" xml:space="preserve"><value>Konwersja kolorów nie powiodła się, pokazane bez konwersji: {0}.</value></data>
   <data name="List_Separator" xml:space="preserve"><value>, </value></data>
   <data name="Panel_Error_Rejected" xml:space="preserve"><value>Wartość odrzucona.</value></data>
   <data name="Sets_Title" xml:space="preserve"><value>Zestawy pasków</value></data>
@@ -332,4 +339,94 @@
   <data name="Brush_BezierOrder" xml:space="preserve"><value>Paski Béziera układają się między sobą według listy.</value></data>
   <data name="Brush_NoSet" xml:space="preserve"><value>Zaznacz zestaw albo zacznij pociągnięcie na pasku.</value></data>
   <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Krzywa (P). Klikaj, by stawiać węzły nowego paska (przeciągnięcie wyciąga uchwyty); Enter albo dwuklik kończy, Esc anuluje. Kliknięcie w krzywą zaznacza jej pasek; kliknięcie za zaznaczonym węzłem końcowym przedłuża pasek.</value></data>
+  <data name="Export_Format_Jpeg" xml:space="preserve"><value>JPEG</value></data>
+  <data name="Export_Format_Png" xml:space="preserve"><value>PNG</value></data>
+  <data name="Export_Format_WebPLossy" xml:space="preserve"><value>WebP</value></data>
+  <data name="Export_Format_WebPLossless" xml:space="preserve"><value>WebP bezstratny</value></data>
+  <data name="Export_Format_Tiff8" xml:space="preserve"><value>TIFF 8 bit</value></data>
+  <data name="Export_Format_Tiff16" xml:space="preserve"><value>TIFF 16 bit</value></data>
+  <data name="Export_Profile_Srgb" xml:space="preserve"><value>sRGB</value></data>
+  <data name="Export_Profile_AdobeRgb" xml:space="preserve"><value>Adobe RGB</value></data>
+  <data name="Export_Target_Label" xml:space="preserve"><value>{0}, {1} × {2} px</value></data>
+  <data name="Export_Block_Format" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Export_Block_JpegSideLimit" xml:space="preserve"><value>JPEG pozwala na najwyżej {0:N0} px na bok; ten plik miałby {1:N0} × {2:N0} px.</value></data>
+  <data name="Export_Block_WebPSideLimit" xml:space="preserve"><value>WebP pozwala na najwyżej {0:N0} px na bok; ten plik miałby {1:N0} × {2:N0} px. Wybierz mniejszą wersję albo inny format.</value></data>
+  <data name="Export_Block_WebPPixelLimit" xml:space="preserve"><value>WebP pozwala na najwyżej {0:0.#} Mpx; ten plik miałby {1:0.#} Mpx. Wybierz mniejszą wersję albo inny format.</value></data>
+  <data name="Export_Block_JpegNeedsBackground" xml:space="preserve"><value>JPEG nie ma przezroczystości: wybierz kolor tła.</value></data>
+  <data name="Export_Block_TargetIsProjectSource" xml:space="preserve"><value>Plik zastąpiłby zdjęcie źródłowe projektu. Zmień nazwę albo folder.</value></data>
+  <data name="Export_Block_TargetIsProjectFile" xml:space="preserve"><value>Plik zastąpiłby plik projektu. Zmień nazwę albo folder.</value></data>
+  <data name="Export_Block_DuplicateTarget" xml:space="preserve"><value>Dwa pliki tego eksportu mają tę samą nazwę.</value></data>
+  <data name="Export_Block_TargetDirectoryMissing" xml:space="preserve"><value>Folder eksportu nie istnieje.</value></data>
+  <data name="Export_Block_InvalidLongSide" xml:space="preserve"><value>Dłuższy bok musi mieć od 1 do {0:N0} px.</value></data>
+  <data name="Export_Block_InvalidQuality" xml:space="preserve"><value>Jakość musi wynosić od 1 do 100.</value></data>
+  <data name="Export_Block_InsufficientDiskSpace" xml:space="preserve"><value>Za mało miejsca na dysku: eksport potrzebuje {0}, wolne jest {1}.</value></data>
+  <data name="Export_Block_SourceWithoutProxy" xml:space="preserve"><value>Źródło {0} nie ma jeszcze podglądu (wczytuje się albo nie da się go odczytać).</value></data>
+  <data name="Export_Block_FullResolutionUnavailable" xml:space="preserve"><value>Pełna rozdzielczość jest niedostępna. {0} Wersje do {1:N0} px na dłuższym boku można wyeksportować teraz z podglądów; zmiana folderu cache może odblokować pełną rozdzielczość.</value></data>
+  <data name="Export_Block_NoFolder" xml:space="preserve"><value>Wybierz folder na pliki.</value></data>
+  <data name="Export_Block_InvalidName" xml:space="preserve"><value>Nazwa pliku jest pusta albo zawiera niedozwolony znak (\ / : * ? " &lt; &gt; |).</value></data>
+  <data name="Export_Reason_CacheLimit" xml:space="preserve"><value>Limit cache jest za mały (brakuje {0}).</value></data>
+  <data name="Export_Reason_DiskSpace" xml:space="preserve"><value>Na dysku cache jest za mało miejsca (brakuje {0}).</value></data>
+  <data name="Export_Reason_CacheUnavailable" xml:space="preserve"><value>Folderu cache nie da się użyć.</value></data>
+  <data name="Export_Reason_PyramidsPending" xml:space="preserve"><value>Kopie źródeł w pełnej rozdzielczości są jeszcze przygotowywane.</value></data>
+  <data name="Export_Overwrite_Warning" xml:space="preserve"><value>Te pliki już istnieją i zostaną zastąpione: {0}</value></data>
+  <data name="Export_Status_Running" xml:space="preserve"><value>Eksport… {0:P0}</value></data>
+  <data name="Export_Status_Done" xml:space="preserve"><value>Eksport zakończony, zapisane pliki: {0}.</value></data>
+  <data name="Export_Status_Cancelled" xml:space="preserve"><value>Eksport anulowany; nie zapisano żadnego pliku.</value></data>
+  <data name="Export_Status_Failed" xml:space="preserve"><value>Eksport się nie udał; nie zapisano żadnego pliku.</value></data>
+  <data name="Export_Error_Failed" xml:space="preserve"><value>Nie udało się dokończyć eksportu.</value></data>
+  <data name="Export_Error_Write" xml:space="preserve"><value>Nie udało się zapisać plików: sprawdź dostęp do folderu i wolne miejsce na dysku.</value></data>
+  <data name="Export_Error_SourcesNotReady" xml:space="preserve"><value>Źródło zmieniło się w chwili startu eksportu. Spróbuj ponownie.</value></data>
+  <data name="Export_Error_Blocked" xml:space="preserve"><value>Eksport jest zablokowany; zobacz powody.</value></data>
+  <data name="Export_Result_File" xml:space="preserve"><value>{0}: {1:N0} × {2:N0} px, {3}</value></data>
+  <data name="Dialog_ExportFolder_Title" xml:space="preserve"><value>Folder na wyeksportowane pliki</value></data>
+  <data name="Dialog_CacheFolder_Title" xml:space="preserve"><value>Folder cache</value></data>
+  <data name="Export_Window_Title" xml:space="preserve"><value>Eksport</value></data>
+  <data name="Export_Tip" xml:space="preserve"><value>Eksportuj splot do plików obrazów</value></data>
+  <data name="Export_NoSources" xml:space="preserve"><value>Eksport: najpierw dodaj źródła</value></data>
+  <data name="Export_Targets" xml:space="preserve"><value>Pliki</value></data>
+  <data name="Export_Column_Size" xml:space="preserve"><value>Rozmiar</value></data>
+  <data name="Export_Column_Format" xml:space="preserve"><value>Format</value></data>
+  <data name="Export_Column_Profile" xml:space="preserve"><value>Profil</value></data>
+  <data name="Export_Column_Quality" xml:space="preserve"><value>Jakość</value></data>
+  <data name="Export_Column_Background" xml:space="preserve"><value>Tło</value></data>
+  <data name="Export_FullResolution" xml:space="preserve"><value>Pełna rozdzielczość</value></data>
+  <data name="Export_LongSide" xml:space="preserve"><value>Dłuższy bok w px</value></data>
+  <data name="Export_UseBackground" xml:space="preserve"><value>Wypełnij przezroczystość tłem</value></data>
+  <data name="Export_BackgroundColor" xml:space="preserve"><value>Kolor tła (#RRGGBB)</value></data>
+  <data name="Export_AddVersion" xml:space="preserve"><value>Dodaj wersję</value></data>
+  <data name="Export_Remove" xml:space="preserve"><value>Usuń</value></data>
+  <data name="Export_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Export_PickFolder" xml:space="preserve"><value>Wybierz…</value></data>
+  <data name="Export_BaseName" xml:space="preserve"><value>Nazwa pliku</value></data>
+  <data name="Export_Blocks" xml:space="preserve"><value>Eksport jest zablokowany</value></data>
+  <data name="Export_CacheFolder" xml:space="preserve"><value>Folder cache:</value></data>
+  <data name="Export_ChangeCache" xml:space="preserve"><value>Zmień folder cache…</value></data>
+  <data name="Export_Start" xml:space="preserve"><value>Eksportuj</value></data>
+  <data name="Export_CancelRun" xml:space="preserve"><value>Anuluj eksport</value></data>
+  <data name="Export_Close" xml:space="preserve"><value>Zamknij</value></data>
+  <data name="Export_Results" xml:space="preserve"><value>Zapisane pliki</value></data>
+  <data name="Command_CacheSettings" xml:space="preserve"><value>Ustawienia _cache…</value></data>
+  <data name="Status_Cache_Tip" xml:space="preserve"><value>Ustawienia cache: folder i limit rozmiaru</value></data>
+  <data name="CacheSettings_Title" xml:space="preserve"><value>Ustawienia cache</value></data>
+  <data name="CacheSettings_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="CacheSettings_Pick" xml:space="preserve"><value>Wybierz…</value></data>
+  <data name="CacheSettings_Limit" xml:space="preserve"><value>Limit rozmiaru</value></data>
+  <data name="CacheSettings_Unit" xml:space="preserve"><value>Jednostka</value></data>
+  <data name="CacheSettings_Unit_MB" xml:space="preserve"><value>MB</value></data>
+  <data name="CacheSettings_Unit_GB" xml:space="preserve"><value>GB</value></data>
+  <data name="CacheSettings_Usage" xml:space="preserve"><value>Zajęte: {0}</value></data>
+  <data name="CacheSettings_Error_Folder" xml:space="preserve"><value>Podaj pełną ścieżkę folderu.</value></data>
+  <data name="CacheSettings_Error_Limit" xml:space="preserve"><value>Limit musi być większy od zera.</value></data>
+  <data name="CacheSettings_Apply" xml:space="preserve"><value>Zastosuj</value></data>
+  <data name="Dialog_Overwrite_Title" xml:space="preserve"><value>Zastąpić pliki?</value></data>
+  <data name="Dialog_Overwrite_Text" xml:space="preserve"><value>Te pliki już istnieją w folderze:
+{0}
+Zastąpić je?</value></data>
+  <data name="Dialog_Replace" xml:space="preserve"><value>Zastąp</value></data>
+  <data name="Crash_Title" xml:space="preserve"><value>Nieoczekiwany błąd</value></data>
+  <data name="Crash_Message" xml:space="preserve"><value>Wystąpił nieoczekiwany błąd. Aplikacja zostanie zamknięta.</value></data>
+  <data name="Crash_RecoverySaved" xml:space="preserve"><value>Niezapisane zmiany zapisano w pliku odzyskiwania. Przy następnym uruchomieniu aplikacja zaproponuje ich przywrócenie.</value></data>
+  <data name="Crash_NoChanges" xml:space="preserve"><value>Nie było niezapisanych zmian.</value></data>
+  <data name="Crash_RecoveryFailed" xml:space="preserve"><value>Nie udało się zapisać pliku odzyskiwania; niezapisane zmiany mogą zostać utracone.</value></data>
+  <data name="Crash_Log" xml:space="preserve"><value>Szczegóły błędu: {0}</value></data>
 </root>

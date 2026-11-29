@@ -36,6 +36,14 @@ public sealed class Localizer : INotifyPropertyChanged
     public static CultureInfo FromSystem(CultureInfo systemUi) =>
         systemUi.TwoLetterISOLanguageName == Polish.TwoLetterISOLanguageName ? Polish : English;
 
+    /// <summary>
+    /// Language stored in the settings (<c>en</c> or <c>pl</c>); a missing or unknown value falls back to
+    /// <see cref="FromSystem"/>.
+    /// </summary>
+    public static CultureInfo FromSetting(string? stored, CultureInfo systemUi) =>
+        SupportedCultures.FirstOrDefault(c => string.Equals(c.Name, stored?.Trim(), StringComparison.OrdinalIgnoreCase))
+        ?? FromSystem(systemUi);
+
     /// <summary>Switches the language; call on the UI thread.</summary>
     public void SetCulture(CultureInfo culture)
     {

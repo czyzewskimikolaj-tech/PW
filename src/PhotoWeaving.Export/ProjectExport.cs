@@ -1,9 +1,9 @@
-using PhotoWeaving.Cli.Sources;
+using PhotoWeaving.Export.Sources;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Imaging.Sources;
 
-namespace PhotoWeaving.Cli.Export;
+namespace PhotoWeaving.Export;
 
 /// <summary>Export of the open project: its sources service, the targets and the knobs of <see cref="Exporter"/>.</summary>
 public sealed record ProjectExportRequest(Project Project, ProjectSources Sources, IReadOnlyList<ExportTarget> Targets)

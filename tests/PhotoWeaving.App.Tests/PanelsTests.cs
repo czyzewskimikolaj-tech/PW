@@ -697,5 +697,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
         public Task<SaveChangesAnswer> AskSaveChangesAsync(string projectName) => Task.FromResult(SaveChanges);
         public Task<RecoveryAnswer> AskRecoverAsync(RecoveryCandidate candidate) => Task.FromResult(RecoveryAnswer.Later);
         public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
+        public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
+        public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
+        public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
     }
 }

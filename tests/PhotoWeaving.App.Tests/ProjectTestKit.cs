@@ -139,6 +139,19 @@ internal sealed class ScriptedDialogs : IProjectDialogs
         Messages.Add((title, message));
         return Task.CompletedTask;
     }
+    public string? ExportFolder { get; set; }
+    public string? CacheDirectory { get; set; }
+    public bool ReplaceFiles { get; set; }
+    public List<IReadOnlyList<string>> OverwriteQuestions { get; } = [];
+
+    public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult(ExportFolder);
+    public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult(CacheDirectory);
+
+    public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames)
+    {
+        OverwriteQuestions.Add(fileNames);
+        return Task.FromResult(ReplaceFiles);
+    }
 }
 
 /// <summary>

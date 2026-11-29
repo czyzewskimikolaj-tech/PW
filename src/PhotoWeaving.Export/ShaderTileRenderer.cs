@@ -6,7 +6,7 @@ using PhotoWeaving.Render.Shader;
 using PhotoWeaving.Render.Sources;
 using PhotoWeaving.Render.Tiles;
 
-namespace PhotoWeaving.Cli.Export;
+namespace PhotoWeaving.Export;
 
 /// <summary>
 /// <see cref="ITileRenderer"/> over the weave shader drawn on the CPU (<see cref="CpuTileRenderer"/>). A

@@ -77,8 +77,18 @@ jobs:
       - name: Build
         id: build
         run: dotnet build PhotoWeaving.slnx -c Release --no-restore
+      # Render.Tests run once, in the next step; here its test host starts and matches no test
       - name: Test
-        run: dotnet test PhotoWeaving.slnx -c Release --no-build --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+        run: dotnet test PhotoWeaving.slnx -c Release --no-build --filter "FullyQualifiedName!~PhotoWeaving.Render.Tests" --logger "trx;LogFileName=linux.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+      # Render.Tests (native SkiaSharp code) on the glibc checking heap: a heap overflow or double free aborts the
+      # test host instead of passing silently. Since glibc 2.34 MALLOC_CHECK_ only acts when libc_malloc_debug.so.0 is
+      # preloaded. GPU tests run in the next step.
+      - name: Test Render (glibc heap check)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          MALLOC_CHECK_: "3"
+          LD_PRELOAD: libc_malloc_debug.so.0
+        run: dotnet test tests/PhotoWeaving.Render.Tests/PhotoWeaving.Render.Tests.csproj -c Release --no-build --filter "Category!=Gpu" --logger "trx;LogFileName=linux-render.trx" --logger "console;verbosity=detailed" --results-directory TestResults
       # the same SkSL on a GPU surface (Mesa llvmpipe, correctness only) against the CPU render
       # Each GPU test opens and closes its own X connection. By default Xvfb resets the server when the last client
       # disconnects, and an XOpenDisplay that lands inside that reset fails ("XOpenDisplay failed" on a random test);

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using PhotoWeaving.Imaging.Import;
 using PhotoWeaving.Imaging.Pyramid;
 
-namespace PhotoWeaving.Cli.Sources;
+namespace PhotoWeaving.Export.Sources;
 
 /// <summary>Straight 16-bit samples of one tile in the source's own profile: 2 channels (gray, alpha) or 4 (R, G, B, A).</summary>
 internal readonly record struct RawTile(ushort[] Samples, int Channels, int Width, int Height);

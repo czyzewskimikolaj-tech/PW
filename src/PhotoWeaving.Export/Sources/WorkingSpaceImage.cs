@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using PhotoWeaving.Imaging.Color;
 using PhotoWeaving.Render.Sources;
 
-namespace PhotoWeaving.Cli.Sources;
+namespace PhotoWeaving.Export.Sources;
 
 /// <summary>
 /// <see cref="ISourceImage"/> over <see cref="IRawTiles"/>: each tile is converted from the source profile to the working

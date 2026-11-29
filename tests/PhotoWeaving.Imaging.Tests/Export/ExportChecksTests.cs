@@ -101,4 +101,20 @@ public class ExportChecksTests
         Assert.Empty(ExportChecks.Check(job with { Options = ExportOptions.Default with { FreeSpace = _ => null } }));
         Assert.NotNull(ExportChecks.DefaultFreeSpace(dir.Path));
     }
+
+    [Fact]
+    public void A_target_that_cannot_be_written_fails_with_its_path_and_leaves_no_temporary_file()
+    {
+        using var dir = new TempDir();
+        var target = dir.File("out.png");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "keep.txt"), "x");
+        var job = Job(64, 48, dir, new ExportTarget(target, ExportFormat.Png));
+
+        var e = Assert.Throws<ExportWriteException>(() => Exporter.Run(job));
+        Assert.Equal(Path.GetFullPath(target), e.Path);
+        Assert.IsAssignableFrom<IOException>(e);
+        Assert.NotNull(e.InnerException);
+        Assert.Equal(["out.png"], dir.Entries());
+    }
 }

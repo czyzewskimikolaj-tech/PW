@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Export: render of a project from its sources (pyramids or proxies) and the export of files, shared by Cli and App.
+       No UI: enforced by tests/PhotoWeaving.App.Tests/ArchitectureTests.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>PhotoWeaving.Export</RootNamespace>
+    <AssemblyName>PhotoWeaving.Export</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />
+    <ProjectReference Include="..\PhotoWeaving.Render\PhotoWeaving.Render.csproj" />
+    <ProjectReference Include="..\PhotoWeaving.Imaging\PhotoWeaving.Imaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoWeaving.Cli.Tests" />
+  </ItemGroup>
+</Project>

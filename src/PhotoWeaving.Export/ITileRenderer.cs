@@ -3,7 +3,7 @@ using PhotoWeaving.Core.Model;
 using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Render.Reference;
 
-namespace PhotoWeaving.Cli.Export;
+namespace PhotoWeaving.Export;
 
 /// <summary>
 /// Renders rectangles of a project frame: premultiplied RGBA, colour encoded in the working space, 8 bit or float32

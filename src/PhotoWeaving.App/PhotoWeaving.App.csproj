@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- App: Avalonia desktop shell and view model. Rendering goes through Render,
-       images through Imaging, model/undo/project file through Core. -->
+       images through Imaging, project export through Export, model/undo/project file through Core. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,6 +24,7 @@
     <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />
     <ProjectReference Include="..\PhotoWeaving.Imaging\PhotoWeaving.Imaging.csproj" />
     <ProjectReference Include="..\PhotoWeaving.Render\PhotoWeaving.Render.csproj" />
+    <ProjectReference Include="..\PhotoWeaving.Export\PhotoWeaving.Export.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />

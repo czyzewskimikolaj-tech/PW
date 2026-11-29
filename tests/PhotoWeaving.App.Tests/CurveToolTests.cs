@@ -23,6 +23,13 @@ public sealed class CurveToolTests
 {
     private const double Eps = 1e-9;
 
+    // each raster frame of the preview costs time in proportion to the window area; a 300×200 canvas still fits with
+    // its nodes well apart
+    private const double WindowWidth = 320, WindowHeight = 200;
+
+    /// <summary>A pointer move given as a fraction of the window size.</summary>
+    private static Vector WindowPart(double x, double y) => new(x * WindowWidth, y * WindowHeight);
+
     private static readonly BezierPath SCurve = new(Collections.ValueList.Of(
         new RelPoint(-0.3, 0), new RelPoint(-0.1, -0.15), new RelPoint(0.1, 0.15), new RelPoint(0.3, 0)));
 
@@ -134,8 +141,8 @@ public sealed class CurveToolTests
         // node 0 dragged far past node 1 along the set direction
         var node = Screen(t, canvas, 0);
         window.MouseDown(node, MouseButton.Left, RawInputModifiers.None);
-        window.MouseMove(node + new Vector(150, 0), RawInputModifiers.LeftMouseButton);
-        window.MouseMove(node + new Vector(500, 40), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(node + WindowPart(0.234, 0), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(node + WindowPart(0.78, 0.1), RawInputModifiers.LeftMouseButton);
         Assert.True(t.Tool.IsBlocked);
         Assert.Equal(0, t.Tool.Overlay()!.BlockedPoint);
         Assert.Equal(Localizer.Instance[GuideCurveTargets.TurnsBackKey], t.Panels.Editor.Error);
@@ -143,17 +150,17 @@ public sealed class CurveToolTests
         Assert.True(new BezierGuideGeometry(0, limited).IsValid);
         Assert.True(limited.Points[0].X > SCurve.Points[0].X + 0.1, "the node follows the pointer up to the limit");
         Assert.True(limited.Points[0].X < limited.Points[3].X);
-        window.MouseMove(node + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(node + WindowPart(0.031, 0.025), RawInputModifiers.LeftMouseButton);
         Assert.False(t.Tool.IsBlocked);
         Assert.False(t.Panels.Editor.HasError);
-        window.MouseMove(node + new Vector(500, 40), RawInputModifiers.LeftMouseButton);
-        window.MouseUp(node + new Vector(500, 40), MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(node + WindowPart(0.78, 0.1), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(node + WindowPart(0.78, 0.1), MouseButton.Left, RawInputModifiers.None);
         Assert.False(t.Tool.IsBlocked);
         Assert.True(new BezierGuideGeometry(0, t.Path).IsValid);
 
         // a handle pulled back behind its node stops before the tangent turns
         var handle = Screen(t, canvas, 1);
-        Drag(window, handle, [handle + new Vector(-200, 0), handle + new Vector(-400, -10)]);
+        Drag(window, handle, [handle + WindowPart(-0.31, 0), handle + WindowPart(-0.625, -0.025)]);
         Assert.True(new BezierGuideGeometry(0, t.Path).IsValid);
         Assert.True(t.Path.Points[1].X > t.Path.Points[0].X);
     });
@@ -496,7 +503,7 @@ public sealed class CurveToolTests
         public BezierPath Path => ((BezierGuideGeometry)Vm.Project.StripSets.First(s => s.Id == SetId).Geometry).Path;
     }
 
-    /// <summary>Window 640×400 with the canvas and the Curve tool; the guide set is selected.</summary>
+    /// <summary>Window <see cref="WindowWidth"/>×<see cref="WindowHeight"/> DIP with the canvas and the Curve tool; the guide set is selected.</summary>
     private static void WithTool(Action<Fixture, Window, PreviewCanvas> body) => Ui.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("pw-bez1-");
@@ -513,7 +520,7 @@ public sealed class CurveToolTests
         var canvas = new PreviewCanvas { Scene = new CanvasScene(vm.Project) };
         var tool = new CurveTool(vm, panels, canvas, new GuideCurveTargets(vm, panels));
         canvas.Tool = tool;
-        var window = new Window { Width = 640, Height = 400, Content = canvas };
+        var window = new Window { Width = WindowWidth, Height = WindowHeight, Content = canvas };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try

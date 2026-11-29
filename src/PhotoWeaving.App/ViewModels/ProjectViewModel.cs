@@ -62,6 +62,7 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
         _savedBaseline = initial;
         _store = CacheStore.Open(settings.ToCacheSettings());
         Sources = new SourcesViewModel(this, _store, dialogs, initial);
+        Export = new ExportViewModel(this, dialogs);
 
         NewCommand = new AsyncRelayCommand(() => NewAsync());
         OpenCommand = new AsyncRelayCommand(() => OpenAsync());
@@ -76,6 +77,7 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
 
     public Project Project => _history.Current;
     public SourcesViewModel Sources { get; }
+    public ExportViewModel Export { get; }
     public AppSettings Settings => _settings;
 
     /// <summary>Full path of the project file; null for a project never saved.</summary>
@@ -330,6 +332,20 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
         return LastAutosaveOutcome;
     }
 
+    /// <summary>
+    /// Writes unsaved changes to the recovery file right away (before the application ends after an unexpected error),
+    /// including the state of an edit group still open. Raises no change notifications, so it may run off the UI thread
+    /// while the process is going down. Path: the recovery file holding the changes; null when there are none.
+    /// </summary>
+    public (string? Path, Exception? Error) WriteRecoveryNow()
+    {
+        var current = _history.Current;
+        if (!_autosave.HasUnsavedChanges(current)) return (null, null);
+        return _autosave.Flush(current) == AutosaveOutcome.Failed
+            ? (null, _autosave.LastError)
+            : (_autosave.LastRecoveryPath, null);
+    }
+
     /// <summary>Calls <see cref="AutosaveTick"/> every <paramref name="period"/> on the UI thread.</summary>
     public void StartAutosaveTimer(TimeSpan period)
     {
@@ -343,11 +359,25 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
 
     // ---- settings ----
 
+    /// <summary>Editor of the cache folder and limit, filled with the current settings.</summary>
+    public CacheSettingsViewModel CreateCacheSettings() => new(this, _dialogs);
+
     /// <summary>Applies a new cache directory and limit at once and stores them in the settings.</summary>
     public void ApplyCacheSettings(string directory, long limitBytes)
     {
         _settings = _settings with { CacheDirectory = directory, CacheLimitBytes = limitBytes };
         _store.Reconfigure(_settings.ToCacheSettings());
+        _settingsStore?.Save(_settings);
+        OnPropertyChanged(nameof(Settings));
+    }
+
+    /// <summary>Switches the interface language and remembers the choice in the settings.</summary>
+    public void SetLanguage(CultureInfo culture)
+    {
+        Localizer.Instance.SetCulture(culture);
+        string language = Localizer.Instance.Culture.Name;
+        if (_settings.Language == language) return;
+        _settings = _settings with { Language = language };
         _settingsStore?.Save(_settings);
         OnPropertyChanged(nameof(Settings));
     }
@@ -494,6 +524,7 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
         _autosaveTimer?.Dispose();
         _history.Changed -= OnHistoryChanged;
         Localizer.Instance.CultureChanged -= OnCultureChanged;
+        await Export.DisposeAsync().ConfigureAwait(false);
         await Sources.DisposeAsync().ConfigureAwait(false);
         _store.Dispose();
     }
