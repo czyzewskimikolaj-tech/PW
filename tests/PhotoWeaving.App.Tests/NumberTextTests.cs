@@ -109,6 +109,8 @@ public sealed class NumberTextTests
         finally
         {
             window.Close();
+            // the project holds the cache lock file until it is disposed; Windows refuses to delete an open file
+            PanelsTests.Dispose(vm);
             Localizer.Instance.SetCulture(Localizer.English);
             CultureInfo.CurrentCulture = previous;
             root.Delete(recursive: true);

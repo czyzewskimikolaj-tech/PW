@@ -14,11 +14,17 @@
     <!-- Neutral resources are English; Polish lives in the "pl" satellite assembly. -->
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en;pl</SatelliteResourceLanguages>
+    <!-- Release identity, read by CI for the installer package (its id and version); the package id is also
+         the install folder name under %LocalAppData%. -->
+    <Version>0.6.0</Version>
+    <InstallerPackId>PhotoWeaving</InstallerPackId>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <!-- Installer runtime (install/uninstall hooks); same version as the vpk tool in CI. No update source. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PhotoWeaving.Core\PhotoWeaving.Core.csproj" />

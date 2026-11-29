@@ -122,7 +122,9 @@ public sealed partial class HardcodedTextTests
                     shownTexts.AddRange(windows.SelectMany(ShownTexts));
                     var lettered = shownTexts.Where(t => t.Any(char.IsLetter)).Distinct().ToList();
                     Assert.True(lettered.Count > 50, $"[{step}] only {lettered.Count} texts found");
-                    var foreign = lettered.Where(t => !texts.IsAllowed(t)).ToList();
+                    // A full path of an existing file is user data even when it is spelled differently from the
+                    // path the test created (Windows temp folders can be given as 8.3 short names).
+                    var foreign = lettered.Where(t => !texts.IsAllowed(t) && !IsExistingFilePath(t)).ToList();
                     Assert.True(foreign.Count == 0, $"[{step}] texts not from the resources: " + string.Join(" | ", foreign));
                 }
 
@@ -138,6 +140,9 @@ public sealed partial class HardcodedTextTests
                 Localizer.Instance.SetCulture(Localizer.English);
             }
         });
+
+    private static bool IsExistingFilePath(string text) =>
+        Path.IsPathFullyQualified(text.Trim()) && File.Exists(text.Trim());
 
     private static bool IsLiteralText(string value) =>
         value.Length > 0 && !value.StartsWith('{') && value.Any(char.IsLetter);

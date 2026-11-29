@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Win32;
 using PhotoWeaving.App.Diagnostics;
+using Velopack;
 
 namespace PhotoWeaving.App;
 
@@ -19,6 +20,11 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Installer hooks: when Setup.exe or Update.exe starts the app with an install, update or uninstall
+        // argument, this handles it and exits the process. A portable copy (not installed) passes through
+        // unchanged. No update source is configured, so nothing is downloaded.
+        VelopackApp.Build().SetArgs(args).Run();
+
         var options = StartupOptions.Parse(args);
         App.Startup = options;
         if (options.StartupReportPath is not { } reportPath)
