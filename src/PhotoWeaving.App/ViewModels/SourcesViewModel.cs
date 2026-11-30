@@ -124,6 +124,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _pending.Clear();
         _withProxy.Clear();
         _snapshotVersion = 0;
+        ReleaseThumbnails();
         Items.Clear();
         SelectedItem = null;
         _project = project;
@@ -142,6 +143,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         foreach (var item in Items.Where(i => !ids.Contains(i.Id)).ToList())
         {
             Items.Remove(item);
+            item.ShowThumbnailOf(null);
             if (ReferenceEquals(item, _selected)) SelectedItem = null;
         }
         foreach (var id in _tracked.Keys.Where(id => !ids.Contains(id)).ToList()) Untrack(id);
@@ -362,6 +364,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         if (check.State == SourceFileState.Missing || check.Current is null)
         {
             item.State = SourceItemState.Missing;
+            item.ShowThumbnailOf(null);
             return;
         }
         if (check.State == SourceFileState.Changed) item.Warning = SourceWarning.ChangedSinceSave;
@@ -369,6 +372,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _tracked[source.Id] = source.File.Path;
         if (_service.Current[source.Id] is { } status) item.Apply(status);
         else item.State = SourceItemState.Loading;
+        item.ShowThumbnailOf(_service.GetProxy(source.Id));
     }
 
     private void Untrack(SourceId id)
@@ -376,6 +380,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _tracked.Remove(id);
         _disposals.Add(_service.RemoveAsync(id));
         _disposals.RemoveAll(t => t.IsCompleted);
+        Find(id)?.ShowThumbnailOf(null);
         if (_withProxy.Remove(id)) ProxiesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -406,6 +411,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
             var hadProxy = _withProxy.Contains(item.Id);
             var wasLoading = item.State == SourceItemState.Loading;
             item.Apply(status);
+            item.ShowThumbnailOf(_service.GetProxy(item.Id));
             var hasProxy = status.Stage is not (SourceStage.Loading or SourceStage.Failed);
             if (hasProxy != hadProxy || (hasProxy && wasLoading))
             {
@@ -450,6 +456,11 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         ImportCommand.Refresh();
     }
 
+    private void ReleaseThumbnails()
+    {
+        foreach (var item in Items) item.ShowThumbnailOf(null);
+    }
+
     private static bool SamePath(string a, string b) =>
         string.Equals(a, b, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
@@ -459,6 +470,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _disposed = true;
         _store.Changed -= OnStoreChanged;
         Localizer.Instance.CultureChanged -= OnCultureChanged;
+        ReleaseThumbnails();
         RetireService();
         await Task.WhenAll(_disposals).ConfigureAwait(false);
     }

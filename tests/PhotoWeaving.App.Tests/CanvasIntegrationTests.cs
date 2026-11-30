@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Automation;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -138,6 +139,7 @@ public class CanvasIntegrationTests
         window.Panels!.Sets.Select(sets[0]);
         Assert.IsType<StripSetInspectorViewModel>(window.Panels.Content);
         world.ActualSize();
+        await World.Until(() => window.Project!.Sources.Items.All(i => i.Thumbnail is not null), "thumbnails of 4 sources");
 
         var problems = new List<string>();
         foreach (var (name, width, height, scaling) in Screens)
@@ -163,12 +165,51 @@ public class CanvasIntegrationTests
             content.IsVisible = true;
             Assert.True(inner >= 8 && outer >= 20, $"{name}: only {inner} + {outer} texts inspected");
             Assert.Equal(4, window.Project!.Sources.Items.Count);
+            var (list, listScroll) = SourceList(window);
+            Assert.True(listScroll.Extent.Height <= listScroll.Viewport.Height + 0.5,
+                $"{name}: the list of 4 sources scrolls ({listScroll.Extent.Height:0.#} > {listScroll.Viewport.Height:0.#})");
+            Assert.All(list.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "ThumbnailFrame"),
+                b => Assert.Equal(new Size(32, 32), b.Bounds.Size));
             Assert.Null(window.PreviewCanvas.ViewModel.LastError);
         }
         Assert.True(problems.Count == 0, $"{language}:\n" + string.Join("\n", problems));
     });
 
+    [Fact]
+    public void Taller_source_rows_scroll_inside_the_list_and_removing_stays_reachable() => World.Run(async world =>
+    {
+        var window = world.Open("pl");
+        LayoutTests.ShowOn(window, "1366x768");
+        await world.ImportAsync(Enumerable.Range(1, 4).Select(i => world.WriteImage($"zdjecie-{i}.png", (byte)(60 * i), 90, 200)).ToArray());
+        await world.UntilProxies(4);
+        world.Settle();
+        var (list, scroll) = SourceList(window);
+        double fourRows = list.Bounds.Height;
+
+        foreach (var item in world.Vm.Sources.Items) item.Warning = SourceWarning.ChangedSinceSave;
+        world.Settle();
+        Assert.True(list.Bounds.Height <= list.MaxHeight + 0.5, $"List {list.Bounds.Height:0.#} > {list.MaxHeight}");
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1, "Rows with warnings do not scroll inside the list");
+        Assert.True(list.Bounds.Height >= fourRows - 0.5, "The list shrank when its rows grew");
+
+        var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RemoveSourceButton");
+        Assert.Equal(Localizer.Instance["Sources_Remove"], AutomationProperties.GetName(remove));
+        Assert.Same(world.Vm.Sources.RemoveSelectedCommand, remove.Command);
+        var bottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window)!.Value.Y;
+        Assert.True(bottom <= window.ClientSize.Height, $"Remove button ends at {bottom:0.#} below the window");
+        Assert.False(remove.IsEffectivelyEnabled);
+        world.Vm.Sources.SelectedItem = world.Vm.Sources.Items[0];
+        world.Settle();
+        Assert.True(remove.IsEffectivelyEnabled);
+    });
+
     // ---- helpers ----
+
+    private static (ListBox List, ScrollViewer Scroll) SourceList(MainWindow window)
+    {
+        var list = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SourceList");
+        return (list, list.GetVisualDescendants().OfType<ScrollViewer>().First());
+    }
 
     /// <summary>Red or blue test source (BGRA or RGBA order): one strong channel among R/B, weak green.</summary>
     private static bool IsSourceColour(uint pixel)

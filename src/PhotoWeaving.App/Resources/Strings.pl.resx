@@ -228,7 +228,7 @@
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Zestaw {0}</value></data>
   <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}°</value></data>
   <data name="Sets_BezierTitle" xml:space="preserve"><value>Wstążki</value></data>
-  <data name="Sets_BezierDetail" xml:space="preserve"><value>Paski: {0}</value></data>
+  <data name="Sets_BezierDetail" xml:space="preserve"><value>Wstążki: {0}</value></data>
   <data name="SetKind_Straight" xml:space="preserve"><value>Proste</value></data>
   <data name="SetKind_Sine" xml:space="preserve"><value>Sinusoidalne</value></data>
   <data name="SetKind_Guide" xml:space="preserve"><value>Wzdłuż krzywej</value></data>
@@ -270,8 +270,8 @@
   <data name="Set_Error_TableError" xml:space="preserve"><value>Odrzucono: na tym płótnie fala ({0}) przekroczyłaby dokładność {1} px. Zmniejsz amplitudę albo częstotliwość.</value></data>
   <data name="Set_Error_TableErrorGuide" xml:space="preserve"><value>Odrzucono: na tym płótnie prowadnica ({0}) przekroczyłaby dokładność {1} px. Zmniejsz liczbę ostrych narożników.</value></data>
   <data name="Pattern_Plain1x1" xml:space="preserve"><value>Szachownica 1×1</value></data>
-  <data name="Pattern_Twill2x1" xml:space="preserve"><value>Skośny 2x1</value></data>
-  <data name="Pattern_Twill2x2" xml:space="preserve"><value>Skośny 2x2</value></data>
+  <data name="Pattern_Twill2x1" xml:space="preserve"><value>Skośny 2×1</value></data>
+  <data name="Pattern_Twill2x2" xml:space="preserve"><value>Skośny 2×2</value></data>
   <data name="Pattern_Basket2x2" xml:space="preserve"><value>Koszykowy 2×2</value></data>
   <data name="Pattern_Satin5" xml:space="preserve"><value>Atłasowy 5</value></data>
   <data name="Background_Color" xml:space="preserve"><value>Kolor tła</value></data>
@@ -286,7 +286,7 @@
   <data name="Bezier_MoveDown" xml:space="preserve"><value>Niżej w stosie</value></data>
   <data name="Bezier_Empty" xml:space="preserve"><value>Brak wstążek.</value></data>
   <data name="Bezier_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} wstążki.</value></data>
-  <data name="Bezier_ItemTitle" xml:space="preserve"><value>Pasek {0}</value></data>
+  <data name="Bezier_ItemTitle" xml:space="preserve"><value>Wstążka {0}</value></data>
   <data name="Bezier_Source" xml:space="preserve"><value>Zdjęcie</value></data>
   <data name="Bezier_NoSource" xml:space="preserve"><value>brak (przezroczysty)</value></data>
   <data name="Inspector_LengthUnit" xml:space="preserve"><value>Jednostka długości</value></data>
@@ -341,7 +341,7 @@
   <data name="SourceInspector_Reset" xml:space="preserve"><value>Wyzeruj</value></data>
   <data name="SourceInspector_Reset_Tip" xml:space="preserve"><value>Położenie po imporcie: bez obrotu, na środku, pokrywa płótno.</value></data>
   <data name="SourceInspector_Error_Invalid" xml:space="preserve"><value>Skala musi być większa od 0, a wszystkie wartości skończone.</value></data>
-  <data name="Tool_Select_Tip" xml:space="preserve"><value>Kadruj (V). Zaznaczone zdjęcie: przeciągnij, by przesunąć; narożnik: skala; uchwyt nad źródłem albo Ctrl + przeciąganie: obrót (Shift: co 15°); Ctrl + kółko: skala wokół kursora; Esc: anuluj.</value></data>
+  <data name="Tool_Select_Tip" xml:space="preserve"><value>Kadruj (V). Zaznaczone zdjęcie: przeciągnij, by przesunąć; narożnik: skala; uchwyt nad zdjęciem albo Ctrl + przeciąganie: obrót (Shift: co 15°); Ctrl + kółko: skala wokół kursora; Esc: anuluj.</value></data>
   <data name="Tool_Curve_Tip" xml:space="preserve"><value>Krzywa (P). Przeciągnij węzeł albo uchwyt; dwuklik na krzywej dodaje węzeł; kliknij węzeł i naciśnij Delete, by go usunąć; Esc anuluje przeciąganie.</value></data>
   <data name="Curve_Blocked_TurnsBack" xml:space="preserve"><value>Prowadnica nie może zawrócić względem kierunku zestawu; punkt zatrzymuje się w ostatnim dozwolonym miejscu.</value></data>
   <data name="Curve_Error_MinNodes" xml:space="preserve"><value>Krzywa musi mieć co najmniej 2 węzły.</value></data>

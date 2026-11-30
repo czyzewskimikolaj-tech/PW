@@ -109,7 +109,7 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
         var sourceId = _panels.SelectedSourceId;
         if (setId != _lastSetId)
         {
-            if (strips) Active = CanvasToolKind.Curve;
+            if (strips || guide) Active = CanvasToolKind.Curve;
         }
         else if (guide && !_guide)
         {

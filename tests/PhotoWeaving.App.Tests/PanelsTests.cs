@@ -458,9 +458,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.Equal(new string('z', max - 2) + "\U0001F600", vm.Project.GetStripSet(item.Id).Name);
     });
 
-    /// <summary>Selecting the single Bézier strips or turning the selected set into a guide picks Curve, selecting a
-    /// photo in the source list picks Select; selecting an existing guide set keeps the tool, and picking by hand
-    /// still works.</summary>
+    /// <summary>Selecting the single Bézier strips or an existing guide set, or turning the selected set into a guide,
+    /// picks Curve; selecting a photo in the source list picks Select; picking by hand still works.</summary>
     [Fact]
     public void Tools_follow_the_strips_the_guide_type_and_a_selected_photo() => WithPanels((vm, panels) =>
     {
@@ -479,6 +478,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
         panels.Sets.Select(first.Id);
         Assert.Equal(CanvasToolKind.Brush, tools.Active);
         panels.Sets.Select(second.Id);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
         Assert.Equal(CanvasToolKind.Brush, tools.Active);
 
         panels.Sets.Select(StripSetId.BezierStrips);
@@ -492,6 +493,30 @@ public sealed class PanelsTests(ITestOutputHelper output)
         tools.Active = CanvasToolKind.Brush;
         vm.Sources.SelectedItem = vm.Sources.Items[0];
         Assert.Equal(CanvasToolKind.Select, tools.Active);
+    });
+
+    [Fact]
+    public void Undo_and_redo_of_the_guide_type_switch_the_tool_with_it() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var guide = AddSet(panels);
+        using var tools = new CanvasToolsViewModel(vm, panels);
+        guide.SelectedKind = guide.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+
+        Assert.True(vm.Undo());
+        Assert.False(tools.CanUseCurve);
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+
+        Assert.True(vm.Redo());
+        Assert.True(tools.CanUseCurve);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+
+        tools.Active = CanvasToolKind.Brush;
+        Assert.True(vm.Undo());
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+        Assert.True(vm.Redo());
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
     });
 
     // The text box cuts pasted text by UTF-16 units, so it can leave the high half of a pair within the limit.

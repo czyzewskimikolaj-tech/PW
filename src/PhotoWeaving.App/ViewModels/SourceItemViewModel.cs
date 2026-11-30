@@ -49,6 +49,8 @@ public sealed class SourceItemViewModel : ObservableObject
     private bool _proxyInMemory;
     private ImportErrorCode? _error;
     private SourceWarning _warning;
+    private SourceThumbnail? _thumbnail;
+    private WeakReference<ProxyImage>? _thumbnailProxy;
 
     internal SourceItemViewModel(SourceId id, string path, SourcesViewModel owner)
     {
@@ -187,6 +189,9 @@ public sealed class SourceItemViewModel : ObservableObject
         _ => "",
     };
 
+    /// <summary>Small picture of the source made from its proxy; null until the proxy is loaded.</summary>
+    public SourceThumbnail? Thumbnail => _thumbnail;
+
     public AsyncRelayCommand RelinkCommand { get; }
     public RelayCommand AcknowledgeWarningCommand { get; }
     public RelayCommand RemoveCommand { get; }
@@ -207,6 +212,23 @@ public sealed class SourceItemViewModel : ObservableObject
             SourceStage.ProxyOnly => SourceItemState.ProxyOnly,
             _ => SourceItemState.Failed,
         };
+    }
+
+    /// <summary>
+    /// Shows <paramref name="proxy"/> as the thumbnail (null: the placeholder). The proxy is only weakly referenced, to
+    /// skip rebuilding the thumbnail while the same proxy stays loaded.
+    /// </summary>
+    internal void ShowThumbnailOf(ProxyImage? proxy)
+    {
+        if (proxy is not null && _thumbnail is not null && _thumbnailProxy is not null
+            && _thumbnailProxy.TryGetTarget(out var shown) && ReferenceEquals(shown, proxy))
+            return;
+        var old = _thumbnail;
+        _thumbnail = proxy is null ? null : SourceThumbnail.FromProxy(proxy);
+        _thumbnailProxy = proxy is null ? null : new WeakReference<ProxyImage>(proxy);
+        if (ReferenceEquals(old, _thumbnail)) return;
+        OnPropertyChanged(nameof(Thumbnail));
+        old?.Dispose();
     }
 
     internal void RefreshTexts()
