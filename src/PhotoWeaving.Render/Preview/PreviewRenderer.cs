@@ -51,6 +51,22 @@ public sealed record PreviewOptions
     public long MaxLayerBytes { get; init; } = 128L << 20;
 
     public int ReferenceWorkers { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+
+    /// <summary>
+    /// Longest SkSL program a piece may be drawn with; a longer piece is computed by the reference renderer in the
+    /// background, like a piece over Skia's own limit. Null: Skia's limit only (raster surfaces). A GPU driver compiles
+    /// each new program on its first draw, blocking the render thread, and the compile time grows steeply with length.
+    /// </summary>
+    public int? MaxShaderSkslLength { get; init; }
+
+    /// <summary>
+    /// <see cref="MaxShaderSkslLength"/> for GPU surfaces, measured on an Intel HD 520 with D3D11. Programs without
+    /// Bézier strips (up to 21 KB, with shadow) compiled in 0.07–4.8 s each. A scene with two Bézier strips and no
+    /// shadow needed 44 different programs of 39–72 KB (3–8 s each where timed), and with all of them on the GPU it
+    /// showed no frame for over 600 s; with shadow some Bézier programs reach 355–900 KB. With this cap the full preview
+    /// frame of four measured scenes came within 8.5–26 s; longer pieces are drawn by the reference renderer.
+    /// </summary>
+    public const int GpuShaderSkslLength = 40 * 1024;
 }
 
 /// <summary>Counters of <see cref="PreviewRenderer"/> (diagnostics and tests).</summary>
@@ -66,7 +82,7 @@ public readonly record struct PreviewStats(long Frames, long SourceUploads, long
 /// changes), the order map (updated in place per changed pair or override), and per frame (zoom × scale, up to
 /// <see cref="PreviewOptions.CachedFrames"/>) the shader of every 128 px cell, its variant compiled once (shared by SkSL
 /// text across versions). Panning draws cached cells; a project change rebuilds the cell shaders lazily.</item>
-/// <item><b>Over the SkSL limit</b>: such cells are computed by the reference renderer in the background
+/// <item><b>Over the SkSL limit</b> (Skia's, or <see cref="PreviewOptions.MaxShaderSkslLength"/>): such cells are computed by the reference renderer in the background
 /// at the frame's resolution and composited when ready (<see cref="ReferenceCellsCompleted"/>). Until then the cell shows
 /// the last frame's image of that canvas area (before the change, resampled to the current frame), and
 /// where there is none, the project background colour (transparent background:
@@ -81,6 +97,7 @@ public sealed class PreviewRenderer : IDisposable
     private readonly object _sceneLock = new();
     private readonly Dictionary<SourceId, PreviewSourceTexture> _textures = new();
     private readonly List<PreviewFrameState> _frames = new();
+    private readonly BezierBakePool _bakePool = new();
     private readonly PreviewReferenceJobs _jobs;
     private readonly SKPaint _paint = new() { BlendMode = SKBlendMode.Src };
     private readonly SKPaint _clear = new() { BlendMode = SKBlendMode.Clear };
@@ -123,6 +140,12 @@ public sealed class PreviewRenderer : IDisposable
 
     /// <summary>A background reference piece finished (raised on a worker thread): render again to show it.</summary>
     public event EventHandler? ReferenceCellsCompleted;
+
+    /// <summary>Frame states kept now (diagnostics and tests).</summary>
+    internal IReadOnlyList<PreviewFrameState> FrameStates => _frames;
+
+    /// <summary>Bézier bake buffers allocated so far (shared by all frames of the preview).</summary>
+    internal int BakeBuffersCreated => _bakePool.Created;
 
     /// <summary>Reference pieces queued or running.</summary>
     public int PendingReferenceCells => _jobs.Pending;
@@ -383,7 +406,7 @@ public sealed class PreviewRenderer : IDisposable
             Retire(oldest);
         }
         var state = new PreviewFrameState(project, _sources, frame, _orderTexture!,
-            _textures, _options);
+            _textures, _options, _bakePool);
         _frames.Add(state);
         _frameStates++;
         return state;

@@ -31,11 +31,12 @@ internal sealed class PreviewFrameState : IDisposable
     private bool _disposed;
 
     public PreviewFrameState(Project project, IReadOnlyDictionary<SourceId, ISourceImage> sources, PixelFrame frame,
-        OrderMapTexture order, IReadOnlyDictionary<SourceId, PreviewSourceTexture> textures, PreviewOptions options)
+        OrderMapTexture order, IReadOnlyDictionary<SourceId, PreviewSourceTexture> textures, PreviewOptions options,
+        BezierBakePool? bakePool = null)
     {
         Frame = frame;
         _options = options;
-        Shader = WeaveShader.Create(project, sources, frame, order);
+        Shader = WeaveShader.Create(project, sources, frame, order, bakePool);
         _referenceRenderer = new Lazy<ReferenceRenderer>(() => ReferenceRenderer.Create(project, sources, frame), LazyThreadSafetyMode.ExecutionAndPublication);
         _crops = new Dictionary<int, SourceCrop>();
         var below = new List<SourceId>();
@@ -65,6 +66,9 @@ internal sealed class PreviewFrameState : IDisposable
     public long Builds { get; private set; }
 
     public long LayerBakes { get; private set; }
+
+    /// <summary>Longest SkSL of the shader pieces built so far; counted only with <see cref="PreviewOptions.MaxShaderSkslLength"/>.</summary>
+    public int LongestShaderSksl { get; private set; }
 
     /// <summary>The cell of the frame grid at (<paramref name="x"/>, <paramref name="y"/>), built on first use.</summary>
     public Cell CellAt(int x, int y, long stamp)
@@ -98,14 +102,21 @@ internal sealed class PreviewFrameState : IDisposable
     {
         Builds++;
         var crops = new TileCrops(anchor, _crops, _opaque) { Layers = layers?.Layers };
+        var tileVariant = Shader.VariantFor(anchor);
+        var v = Shader.VariantFor(piece, tileVariant, crops);
+        if (layers is not null) v = Shader.WithLayers(v, piece, layers.Layers);
+        if (_options.MaxShaderSkslLength is { } max)
+        {
+            var length = Shader.SkslLength(v);
+            if (length > max) return new Piece(piece, anchor, null, [], layers);
+            LongestShaderSksl = Math.Max(LongestShaderSksl, length);
+        }
+
         var verdict = Shader.CellVariant(piece);
         if (layers is not null) verdict = Shader.WithLayers(verdict, piece, layers.Layers);
         if (!Shader.Fits(verdict)) return new Piece(piece, anchor, null, [], layers);
 
         var owned = new List<IDisposable>();
-        var tileVariant = Shader.VariantFor(anchor);
-        var v = Shader.VariantFor(piece, tileVariant, crops);
-        if (layers is not null) v = Shader.WithLayers(v, piece, layers.Layers);
         var shader = Shader.Build(v, crops, owned);
         return new Piece(piece, anchor, shader, owned, layers);
     }

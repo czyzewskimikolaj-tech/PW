@@ -23,6 +23,7 @@ public sealed partial class WeaveShader : IDisposable
     private static readonly ConcurrentDictionary<string, string> FailedSksl = new();
     private readonly ConcurrentDictionary<ShaderVariant, SKRuntimeEffect> _effects = new();
     private readonly ConcurrentDictionary<ShaderVariant, string> _failed = new();
+    private readonly ConcurrentDictionary<ShaderVariant, int> _lengths = new();
 
     private readonly ShaderScene _scene;
     private readonly OrderMapTexture? _order;
@@ -33,9 +34,10 @@ public sealed partial class WeaveShader : IDisposable
     private readonly SKShader? _guideShader;
 
     private WeaveShader(Project project, IReadOnlyDictionary<SourceId, ISourceImage> sources, PixelFrame frame, TilePlanOptions? layerOptions,
-        OrderMapTexture? sharedOrder = null)
+        OrderMapTexture? sharedOrder = null, BezierBakePool? bakePool = null)
     {
         LayerOptions = layerOptions ?? TilePlanOptions.Default;
+        _bakePool = bakePool ?? new BezierBakePool();
         _scene = ShaderScene.Create(project, sources, frame);
         if (_scene.Sets.Count >= 2 || (_scene.Sets.Count >= 1 && _scene.Beziers.Count > 0))
         {
@@ -71,11 +73,12 @@ public sealed partial class WeaveShader : IDisposable
 
     /// <summary>
     /// <see cref="Create"/> with the order map texture of <paramref name="project"/> kept by the caller across project
-    /// versions (<see cref="OrderMap.Update"/>, the preview); the shader does not dispose it.
+    /// versions (<see cref="OrderMap.Update"/>, the preview); the shader does not dispose it. With
+    /// <paramref name="bakePool"/> the Bézier bake buffers come from the caller's pool (shared by successive frames).
     /// </summary>
     internal static WeaveShader Create(Project project, IReadOnlyDictionary<SourceId, ISourceImage> sources, PixelFrame frame,
-        OrderMapTexture sharedOrder) =>
-        new(project, sources, frame, null, sharedOrder);
+        OrderMapTexture sharedOrder, BezierBakePool? bakePool = null) =>
+        new(project, sources, frame, null, sharedOrder, bakePool);
 
     /// <summary>Source slots of the scene (index = slot j of the SkSL uniforms), null where the source has no image.</summary>
     internal IReadOnlyList<SourceSlot?> SourceSlots => _scene.Sources;
@@ -101,6 +104,9 @@ public sealed partial class WeaveShader : IDisposable
         _scene.Reduce(tileVariant, block, crops.Opaque);
 
     public string Sksl(ShaderVariant variant) => WeaveSksl.Build(_scene, variant);
+
+    /// <summary>Length of <see cref="Sksl"/> of <paramref name="variant"/> (generated once per variant).</summary>
+    internal int SkslLength(ShaderVariant variant) => _lengths.GetOrAdd(variant, v => Sksl(v).Length);
 
     private ValueList<int> SourcesOf(IEnumerable<int> sets) =>
         ValueList<int>.From(sets.SelectMany(i => _scene.Sets[i].Sources).Where(s => s >= 0).Distinct().Order());

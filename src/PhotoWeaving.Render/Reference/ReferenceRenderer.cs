@@ -116,18 +116,25 @@ public sealed class ReferenceRenderer
         CheckRect(rect);
         var result = new float[rect.Width * rect.Height * 4];
         var context = new RenderContext(this);
-        Parallel.For(0, rect.Height, row =>
+        try
         {
-            for (var col = 0; col < rect.Width; col++)
+            Parallel.For(0, rect.Height, row =>
             {
-                var c = Encode(Shade(rect.X + col + 0.5, rect.Y + row + 0.5, context, null));
-                var o = (row * rect.Width + col) * 4;
-                result[o] = (float)c.R;
-                result[o + 1] = (float)c.G;
-                result[o + 2] = (float)c.B;
-                result[o + 3] = (float)c.A;
-            }
-        });
+                for (var col = 0; col < rect.Width; col++)
+                {
+                    var c = Encode(Shade(rect.X + col + 0.5, rect.Y + row + 0.5, context, null));
+                    var o = (row * rect.Width + col) * 4;
+                    result[o] = (float)c.R;
+                    result[o + 1] = (float)c.G;
+                    result[o + 2] = (float)c.B;
+                    result[o + 3] = (float)c.A;
+                }
+            });
+        }
+        finally
+        {
+            context.Release();
+        }
         return result;
     }
 
@@ -161,7 +168,16 @@ public sealed class ReferenceRenderer
     {
         CheckRect(new TileRect(x, y, 1, 1));
         var layers = new List<LayerBreakdown>();
-        var result = Shade(x + 0.5, y + 0.5, new RenderContext(this), layers);
+        var context = new RenderContext(this);
+        Rgba result;
+        try
+        {
+            result = Shade(x + 0.5, y + 0.5, context, layers);
+        }
+        finally
+        {
+            context.Release();
+        }
         var background = 1.0;
         for (var i = layers.Count - 1; i >= 0; i--)
         {
@@ -412,6 +428,13 @@ public sealed class ReferenceRenderer
         private readonly ConcurrentDictionary<SourceId, SourceSampler> _samplers = new();
 
         public SourceSampler Sampler(SourceId id) => _samplers.GetOrAdd(id, i => new SourceSampler(owner._sources[i].Image));
+
+        /// <summary>Hands the sampler blocks back to the pool; the context is not used afterwards.</summary>
+        public void Release()
+        {
+            foreach (var sampler in _samplers.Values) sampler.Release();
+            _samplers.Clear();
+        }
     }
 
     /// <summary>Set of strips as a dictionary key (order-independent).</summary>

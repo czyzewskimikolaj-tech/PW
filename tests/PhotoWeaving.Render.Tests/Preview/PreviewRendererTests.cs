@@ -51,6 +51,55 @@ public class PreviewRendererTests(ITestOutputHelper output)
         output.WriteLine($"first frame {first.CpuMilliseconds:F1} ms with {first.PendingCells} pending; settled {settled.CpuMilliseconds:F1} ms");
     }
 
+    /// <summary>
+    /// With the GPU length cap on SkSL programs, a scene with shadow, gaps, an alpha source and single Bézier strips
+    /// draws no piece over the cap; the longer pieces come from the reference renderer and the settled frame matches
+    /// the CPU export path.
+    /// </summary>
+    [Theory]
+    [InlineData("fit")]
+    [InlineData("zoomed")]
+    public void Pieces_over_the_length_cap_come_from_the_reference_and_match_the_cpu_render(string viewName)
+    {
+        var scene = ShadowBezierScene();
+        const int cap = PreviewOptions.GpuShaderSkslLength;
+        using var preview = new PreviewRenderer(options: new PreviewOptions { MaxShaderSkslLength = cap });
+        preview.SetScene(scene.Project, scene.Sources);
+        var frame = PreviewKit.Settled(preview, PreviewKit.View(viewName));
+        var longest = preview.FrameStates.Max(s => s.LongestShaderSksl);
+        var stats = PreviewKit.CompareWithCpu(scene, preview, frame);
+        output.WriteLine($"{viewName}: reference pieces {frame.ReferenceCells}, cells {frame.VisibleCells}, longest shader piece {longest} chars (cap {cap}), {stats}");
+        Assert.InRange(longest, 0, cap);
+        Assert.True(frame.ReferenceCells > 0, "no piece over the cap");
+        Assert.Null(preview.LastReferenceError);
+        Assert.True(stats.Mean <= 1 && stats.P99 <= 3, stats.ToString());
+        PreviewKit.AssertTransparentOutside(preview, frame);
+
+        using var uncapped = new PreviewRenderer();
+        uncapped.SetScene(scene.Project, scene.Sources);
+        var plain = PreviewKit.Settled(uncapped, PreviewKit.View(viewName));
+        Assert.True(plain.ReferenceCells < frame.ReferenceCells, "the cap moves no piece to the reference");
+    }
+
+    /// <summary>Three sets (two straight with gaps, a sine), two single Bézier strips, shadow, transparent background, an alpha source.</summary>
+    private static RenderScene ShadowBezierScene()
+    {
+        var builder = new SceneBuilder(RenderScenes.Width, RenderScenes.Height);
+        var a = builder.Source(SyntheticSources.Create(400, 300, SyntheticSources.Gradient(400, 300, 0)));
+        var b = builder.Source(SyntheticSources.Create(900, 600, SyntheticSources.Gradient(900, 600, 1), SourceSampleType.UInt16));
+        var d = builder.Source(SyntheticSources.Create(200, 150, SyntheticSources.WithAlpha(SyntheticSources.Gradient(200, 150, 3), 200, 150),
+            SourceSampleType.UInt8, SourceAlphaMode.Premultiplied), new SourceTransform(new RelPoint(0.08, 0.04), 0.75, 15));
+        builder.TransparentBackground();
+        builder.Shadow(0.004, 0.5, 0.004, 0.003);
+        var s1 = builder.Set(new StraightGeometry(45, RelLength.Zero), 0.06, 0.01, a, d);
+        var s2 = builder.Set(new StraightGeometry(-45, RelLength.Zero), 0.06, 0.01, b, a);
+        builder.Set(new SineGeometry(0, new RelLength(0.03), 2, 0), 0.05, null, b);
+        builder.Pattern(s1, s2, WeavePattern.Twill2x1);
+        builder.Bezier(0.05, d, (-0.4, -0.25), (-0.15, -0.1), (0.1, 0.15), (0.4, 0.25));
+        builder.Bezier(0.05, b, (-0.4, 0.28), (-0.1, 0.05), (0.15, -0.1), (0.4, -0.22));
+        return builder.Build(nameof(ShadowBezierScene));
+    }
+
     [Fact]
     public void Pending_cells_show_a_placeholder_instead_of_transparency()
     {

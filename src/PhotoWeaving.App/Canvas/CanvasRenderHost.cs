@@ -129,7 +129,7 @@ internal sealed class CanvasRenderHost : IDisposable
         if (_renderer is not null && ReferenceEquals(gpu, _context)) return _renderer;
         ReleaseRenderer();
         _context = gpu;
-        _renderer = new PreviewRenderer(gpu);
+        _renderer = new PreviewRenderer(gpu, gpu is null ? null : new PreviewOptions { MaxShaderSkslLength = PreviewOptions.GpuShaderSkslLength });
         _renderer.ReferenceCellsCompleted += OnReferenceCompleted;
         _applied = -1;
         return _renderer;
