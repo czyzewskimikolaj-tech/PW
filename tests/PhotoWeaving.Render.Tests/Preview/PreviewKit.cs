@@ -44,10 +44,12 @@ internal static class PreviewKit
     public static PreviewFrame Settled(PreviewRenderer preview, PreviewView view, double scale = 1)
     {
         var frame = preview.RenderFrame(view, scale);
-        if (frame.PendingCells == 0) return frame;
+        for (var i = 0; i < 10_000 && frame.DeferredCells > 0; i++) frame = preview.RenderFrame(view, scale);
+        if (frame.PendingCells == 0 && frame.DeferredCells == 0) return frame;
         WaitIdle(preview);
         frame = preview.RenderFrame(view, scale);
         Assert.Equal(0, frame.PendingCells);
+        Assert.Equal(0, frame.DeferredCells);
         return frame;
     }
 

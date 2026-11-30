@@ -111,25 +111,30 @@ public sealed class ReferenceRenderer
     }
 
     /// <summary>Rectangle as RGBA float32, premultiplied, encoded in the working space; packed rows.</summary>
-    public float[] RenderF32(TileRect rect)
+    public float[] RenderF32(TileRect rect) => RenderF32(rect, -1);
+
+    /// <summary><see cref="RenderF32(TileRect)"/> on at most <paramref name="maxDegreeOfParallelism"/> threads (−1: no limit).</summary>
+    public float[] RenderF32(TileRect rect, int maxDegreeOfParallelism)
     {
         CheckRect(rect);
         var result = new float[rect.Width * rect.Height * 4];
         var context = new RenderContext(this);
         try
         {
-            Parallel.For(0, rect.Height, row =>
-            {
-                for (var col = 0; col < rect.Width; col++)
+            Parallel.For(0, rect.Height, new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism },
+                () => new PixelScratch(), (row, _, scratch) =>
                 {
-                    var c = Encode(Shade(rect.X + col + 0.5, rect.Y + row + 0.5, context, null));
-                    var o = (row * rect.Width + col) * 4;
-                    result[o] = (float)c.R;
-                    result[o + 1] = (float)c.G;
-                    result[o + 2] = (float)c.B;
-                    result[o + 3] = (float)c.A;
-                }
-            });
+                    for (var col = 0; col < rect.Width; col++)
+                    {
+                        var c = Encode(Shade(rect.X + col + 0.5, rect.Y + row + 0.5, context, scratch, null));
+                        var o = (row * rect.Width + col) * 4;
+                        result[o] = (float)c.R;
+                        result[o + 1] = (float)c.G;
+                        result[o + 2] = (float)c.B;
+                        result[o + 3] = (float)c.A;
+                    }
+                    return scratch;
+                }, _ => { });
         }
         finally
         {
@@ -147,9 +152,12 @@ public sealed class ReferenceRenderer
     }
 
     /// <summary>Rectangle as RGBA 8 bit, premultiplied, encoded; each channel is the float32 value × 255, rounded.</summary>
-    public byte[] Render8(TileRect rect)
+    public byte[] Render8(TileRect rect) => Render8(rect, -1);
+
+    /// <summary><see cref="Render8(TileRect)"/> on at most <paramref name="maxDegreeOfParallelism"/> threads (−1: no limit).</summary>
+    public byte[] Render8(TileRect rect, int maxDegreeOfParallelism)
     {
-        var pixels = RenderF32(rect);
+        var pixels = RenderF32(rect, maxDegreeOfParallelism);
         var result = new byte[pixels.Length];
         for (var i = 0; i < pixels.Length; i++) result[i] = To8(pixels[i]);
         return result;
@@ -172,7 +180,7 @@ public sealed class ReferenceRenderer
         Rgba result;
         try
         {
-            result = Shade(x + 0.5, y + 0.5, context, layers);
+            result = Shade(x + 0.5, y + 0.5, context, new PixelScratch(), layers);
         }
         finally
         {
@@ -210,11 +218,13 @@ public sealed class ReferenceRenderer
 
     private readonly record struct Caster(StripRef Strip, double Mask);
 
-    private Rgba Shade(double x, double y, RenderContext ctx, List<LayerBreakdown>? explain)
+    private Rgba Shade(double x, double y, RenderContext ctx, PixelScratch scratch, List<LayerBreakdown>? explain)
     {
-        var contributions = new List<Contribution>(4);
-        var stack = new List<StripRef>(4);
-        var near = new List<(int Number, double Distance)>(4);
+        var contributions = scratch.Contributions;
+        var stack = scratch.Stack;
+        var near = scratch.Near;
+        contributions.Clear();
+        stack.Clear();
 
         foreach (var set in _sets)
         {
@@ -224,14 +234,17 @@ public sealed class ReferenceRenderer
             stack.Add(layer);
             var (w, slope) = AcrossAt(set.Layout, x, y);
             StripsNear(set.Layout, w, slope, EdgeThreshold, near);
-            var sum = near.Sum(n => Ramp(n.Distance));
+            var sum = 0.0;
+            foreach (var n in near) sum += Ramp(n.Distance);
             var norm = sum > 1 ? 1 / sum : 1;
             foreach (var (number, distance) in near)
                 contributions.Add(new Contribution(new StripRef(set.Id, number), layer,
                     SourceColor(set.SourceOf(number), x, y, ctx).Scale(Ramp(distance) * norm)));
         }
-        foreach (var hit in _scene.BezierIndex.Query(x, y))
+        var hits = _scene.BezierIndex.Query(x, y, scratch.Bezier);
+        for (var h = 0; h < hits.Count; h++)
         {
+            var hit = hits[h];
             var cov = Ramp(hit.SignedDistancePx);
             if (cov <= PresenceThreshold) continue;
             var b = _beziers[hit.ListIndex];
@@ -243,20 +256,20 @@ public sealed class ReferenceRenderer
 
         if (_shadowOn)
         {
-            var casters = Casters(x, y, ctx, near);
+            var casters = Casters(x, y, ctx, scratch);
             if (casters.Count > 0)
                 for (var i = 0; i < contributions.Count; i++)
                 {
                     var r = contributions[i];
                     var lit = 1.0;
                     foreach (var c in casters)
-                        if (CastsOn(c.Strip, r.Strip) && IsAbove(c.Strip, r.Strip, stack)) lit *= 1 - c.Mask;
+                        if (CastsOn(c.Strip, r.Strip) && IsAbove(c.Strip, r.Strip, stack, scratch)) lit *= 1 - c.Mask;
                     if (lit < 1) contributions[i] = r with { Color = r.Color.ScaleColor(lit) };
                 }
         }
 
         var result = _background;
-        foreach (var layerRef in Order(stack))
+        foreach (var layerRef in Order(stack, scratch))
         {
             var color = Rgba.Transparent;
             List<StripRef>? strips = explain is null ? null : new List<StripRef>();
@@ -273,9 +286,11 @@ public sealed class ReferenceRenderer
     }
 
     /// <summary>Strips whose shadow reaches (x, y), with their mask (opacity × edge ramp × blurred alpha).</summary>
-    private List<Caster> Casters(double x, double y, RenderContext ctx, List<(int Number, double Distance)> near)
+    private List<Caster> Casters(double x, double y, RenderContext ctx, PixelScratch scratch)
     {
-        var casters = new List<Caster>();
+        var casters = scratch.Casters;
+        var near = scratch.Near;
+        casters.Clear();
         foreach (var set in _sets)
         {
             var g = set.Shadow;
@@ -292,8 +307,10 @@ public sealed class ReferenceRenderer
         foreach (var (g, strips) in _bezierShadowGroups)
         {
             double qx = x - g.OffsetX, qy = y - g.OffsetY;
-            foreach (var hit in _scene.BezierIndex.Query(qx, qy))
+            var hits = _scene.BezierIndex.Query(qx, qy, scratch.Bezier);
+            for (var h = 0; h < hits.Count; h++)
             {
+                var hit = hits[h];
                 if (Array.IndexOf(strips, hit.ListIndex) < 0) continue;
                 var ramp = Math.Clamp(hit.SignedDistancePx / g.RampWidth + 0.5, 0, 1);
                 if (ramp <= 0) continue;
@@ -310,9 +327,10 @@ public sealed class ReferenceRenderer
         caster != receiver && (caster.Set.IsBezierStrips || caster.Set != receiver.Set);
 
     /// <summary>Whether <paramref name="caster"/> lies above <paramref name="receiver"/> in the pixel's stack with both put in their sets' places.</summary>
-    private bool IsAbove(StripRef caster, StripRef receiver, List<StripRef> stack)
+    private bool IsAbove(StripRef caster, StripRef receiver, List<StripRef> stack, PixelScratch scratch)
     {
-        var refs = new List<StripRef>(stack.Count + 1);
+        var refs = scratch.Refs;
+        refs.Clear();
         foreach (var s in stack)
         {
             if (s.Set.IsBezierStrips) { if (s != caster) refs.Add(s); }
@@ -320,15 +338,18 @@ public sealed class ReferenceRenderer
         }
         refs.Add(caster);
         if (!refs.Contains(receiver)) refs.Add(receiver);
-        var order = Order(refs);
+        var order = Order(refs, scratch);
         return Array.IndexOf(order, caster) > Array.IndexOf(order, receiver);
     }
 
-    /// <summary><see cref="WeaveOrder.Resolve"/>, memoised by the set of strips.</summary>
-    private StripRef[] Order(List<StripRef> strips)
+    /// <summary><see cref="WeaveOrder.Resolve"/>, memoised by the set of strips; a known set is looked up without allocating.</summary>
+    private StripRef[] Order(List<StripRef> strips, PixelScratch scratch)
     {
-        var key = new StackKey(strips);
-        return _orders.GetOrAdd(key, k => WeaveOrder.Resolve(Project, k.Strips).ToArray());
+        var probe = scratch.Key;
+        probe.Assign(strips);
+        if (_orders.TryGetValue(probe, out var order)) return order;
+        var key = probe.Copy();
+        return _orders.GetOrAdd(key, WeaveOrder.Resolve(Project, key.Strips).ToArray());
     }
 
     private double BlurredAlpha(SourceId? id, double qx, double qy, double radius, RenderContext ctx)
@@ -427,7 +448,9 @@ public sealed class ReferenceRenderer
     {
         private readonly ConcurrentDictionary<SourceId, SourceSampler> _samplers = new();
 
-        public SourceSampler Sampler(SourceId id) => _samplers.GetOrAdd(id, i => new SourceSampler(owner._sources[i].Image));
+        public SourceSampler Sampler(SourceId id) =>
+            _samplers.TryGetValue(id, out var sampler) ? sampler
+                : _samplers.GetOrAdd(id, static (i, o) => new SourceSampler(o._sources[i].Image), owner);
 
         /// <summary>Hands the sampler blocks back to the pool; the context is not used afterwards.</summary>
         public void Release()
@@ -437,22 +460,49 @@ public sealed class ReferenceRenderer
         }
     }
 
-    /// <summary>Set of strips as a dictionary key (order-independent).</summary>
+    /// <summary>Per-thread lists of <see cref="Shade"/>, reused from pixel to pixel.</summary>
+    private sealed class PixelScratch
+    {
+        public readonly List<Contribution> Contributions = new(8);
+        public readonly List<StripRef> Stack = new(8);
+        public readonly List<(int Number, double Distance)> Near = new(8);
+        public readonly List<Caster> Casters = new(8);
+        public readonly List<StripRef> Refs = new(8);
+        public readonly BezierStripIndex.QueryBuffer Bezier = new();
+
+        /// <summary>Lookup key of <see cref="Order"/>; never stored in the dictionary.</summary>
+        public readonly StackKey Key = new();
+    }
+
+    /// <summary>
+    /// Set of strips as a dictionary key (order-independent). Keys stored in the dictionary are copies; a thread's
+    /// lookup key is reassigned for each lookup.
+    /// </summary>
     private sealed class StackKey : IEquatable<StackKey>
     {
-        private readonly int _hash;
-        public StripRef[] Strips { get; }
+        private StripRef[] _items = [];
+        private int _count;
+        private int _hash;
 
-        public StackKey(List<StripRef> strips)
+        /// <summary>The sorted strips of a copied key.</summary>
+        public StripRef[] Strips => _items;
+
+        public void Assign(List<StripRef> strips)
         {
-            Strips = strips.ToArray();
-            Array.Sort(Strips);
+            if (_items.Length < strips.Count) _items = new StripRef[Math.Max(strips.Count, 2 * _items.Length)];
+            strips.CopyTo(_items);
+            _count = strips.Count;
+            var span = _items.AsSpan(0, _count);
+            span.Sort();
             var h = new HashCode();
-            foreach (var s in Strips) h.Add(s);
+            foreach (var s in span) h.Add(s);
             _hash = h.ToHashCode();
         }
 
-        public bool Equals(StackKey? other) => other is not null && Strips.AsSpan().SequenceEqual(other.Strips);
+        public StackKey Copy() => new() { _items = _items.AsSpan(0, _count).ToArray(), _count = _count, _hash = _hash };
+
+        public bool Equals(StackKey? other) =>
+            other is not null && _items.AsSpan(0, _count).SequenceEqual(other._items.AsSpan(0, other._count));
         public override bool Equals(object? obj) => Equals(obj as StackKey);
         public override int GetHashCode() => _hash;
     }

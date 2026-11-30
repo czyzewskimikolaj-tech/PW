@@ -53,6 +53,22 @@ public sealed record PreviewOptions
     public int ReferenceWorkers { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
     /// <summary>
+    /// Threads of all background reference renders together while <see cref="PreviewRenderer.InMotion"/> (each piece on
+    /// one thread), so that they leave the cores to the motion frames; at rest each piece runs on all cores. 0: no limit
+    /// (motion renders references like rest).
+    /// </summary>
+    public int MotionReferenceThreads { get; init; } = 1;
+
+    /// <summary>
+    /// Cells of a frame built per render while <see cref="PreviewRenderer.InMotion"/>; the rest show their placeholder
+    /// and are built in the next renders (<see cref="PreviewFrame.DeferredCells"/>). Building a cell whose shader with
+    /// shadow is over the SkSL limit takes 7–25 ms of the render thread, and a pan brings a row of them at once.
+    /// The budget does not apply to a render that applies a new scene: a tool that edits the project on every move
+    /// (a Bézier node, a source crop) would otherwise show stale content for the whole drag. 0: no limit.
+    /// </summary>
+    public int MotionNewCellsPerFrame { get; init; } = 1;
+
+    /// <summary>
     /// Longest SkSL program a piece may be drawn with; a longer piece is computed by the reference renderer in the
     /// background, like a piece over Skia's own limit. Null: Skia's limit only (raster surfaces). A GPU driver compiles
     /// each new program on its first draw, blocking the render thread, and the compile time grows steeply with length.
@@ -117,7 +133,8 @@ public sealed class PreviewRenderer : IDisposable
     private SKSurface? _surface;
     private SKImageInfo _surfaceInfo;
     private FrameMap _surfaceMap;
-    // The previous frame's image, kept (by swapping surfaces) while the scene has reference pieces: placeholder source.
+    // The previous frame's image, kept (by swapping surfaces) while the scene has reference or deferred pieces or the view
+    // moves: placeholder source.
     private SKSurface? _back;
     private SKImageInfo _backInfo;
     private FrameMap _backMap;
@@ -135,8 +152,31 @@ public sealed class PreviewRenderer : IDisposable
         _options = options ?? new PreviewOptions();
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.CellSize, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.CachedFrames, 1);
-        _jobs = new PreviewReferenceJobs(Math.Max(1, _options.ReferenceWorkers), () => ReferenceCellsCompleted?.Invoke(this, EventArgs.Empty));
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MotionReferenceThreads);
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MotionNewCellsPerFrame);
+        var workers = Math.Max(1, _options.ReferenceWorkers);
+        _jobs = new PreviewReferenceJobs(workers, _options.MotionReferenceThreads > 0 ? _options.MotionReferenceThreads : workers,
+            () => ReferenceCellsCompleted?.Invoke(this, EventArgs.Empty));
     }
+
+    /// <summary>
+    /// The view is moving (pan, zoom, a tool drag): background reference renders are limited to
+    /// <see cref="PreviewOptions.MotionReferenceThreads"/> threads until it is set back to false.
+    /// </summary>
+    public bool InMotion
+    {
+        get => _inMotion;
+        set
+        {
+            _inMotion = value;
+            _jobs.Throttled = value && _options.MotionReferenceThreads > 0;
+        }
+    }
+
+    private bool _inMotion;
+
+    /// <summary>Background reference renders are limited now (diagnostics and tests).</summary>
+    internal bool ReferenceThrottled => _jobs.Throttled;
 
     /// <summary>A background reference piece finished (raised on a worker thread): render again to show it.</summary>
     public event EventHandler? ReferenceCellsCompleted;
@@ -146,6 +186,9 @@ public sealed class PreviewRenderer : IDisposable
 
     /// <summary>Bézier bake buffers allocated so far (shared by all frames of the preview).</summary>
     internal int BakeBuffersCreated => _bakePool.Created;
+
+    /// <summary>Bézier bake buffers kept free for the next bake.</summary>
+    internal int BakeBuffersFree => _bakePool.FreeCount;
 
     /// <summary>Reference pieces queued or running.</summary>
     public int PendingReferenceCells => _jobs.Pending;
@@ -219,7 +262,7 @@ public sealed class PreviewRenderer : IDisposable
         if (!(double.IsFinite(renderScale) && renderScale > 0 && renderScale <= 4))
             throw new ArgumentOutOfRangeException(nameof(renderScale), renderScale, "Render scale must be in (0, 4].");
         var clock = Stopwatch.StartNew();
-        ApplyScene();
+        var sceneChanged = ApplyScene();
         var project = _project ?? throw new InvalidOperationException("No scene: call SetScene first.");
         var stamp = ++_stamp;
 
@@ -240,7 +283,9 @@ public sealed class PreviewRenderer : IDisposable
         var content = new TileRect(cx0, cy0, Math.Max(0, cx1 - cx0), Math.Max(0, cy1 - cy0));
         var map = new FrameMap((double)longSide / canvasLong, x0, y0, content);
 
-        if (_lastHadReference && _surface is not null)
+        // in motion the previous image feeds the placeholders even when the frame before had no reference piece
+        var keepPrevious = _lastHadReference || InMotion;
+        if (keepPrevious && _surface is not null)
         {
             (_surface, _back) = (_back, _surface);
             (_surfaceInfo, _backInfo) = (_backInfo, _surfaceInfo);
@@ -251,7 +296,7 @@ public sealed class PreviewRenderer : IDisposable
             _backMap = default;
             _dropPrevious = false;
         }
-        using var previous = _lastHadReference && _back is not null && _backMap.Valid ? _back.Snapshot() : null;
+        using var previous = keepPrevious && _back is not null && _backMap.Valid ? _back.Snapshot() : null;
         var surface = Surface(width, height);
         var target = surface.Canvas;
         target.ResetMatrix();
@@ -262,7 +307,8 @@ public sealed class PreviewRenderer : IDisposable
         target.Clear(SKColors.Transparent);
         target.Restore();
 
-        int visible = 0, pending = 0, reference = 0, failed = 0;
+        int visible = 0, pending = 0, reference = 0, failed = 0, deferred = 0;
+        var budget = InMotion && !sceneChanged && _options.MotionNewCellsPerFrame > 0 ? _options.MotionNewCellsPerFrame : int.MaxValue;
         IReadOnlyList<SourceId> below = [];
         if (content.Width > 0 && content.Height > 0)
         {
@@ -274,6 +320,13 @@ public sealed class PreviewRenderer : IDisposable
                 for (var cx = content.X / s * s; cx < content.X + content.Width; cx += s)
                 {
                     visible++;
+                    if (!state.HasCell(cx, cy) && budget-- <= 0)
+                    {
+                        deferred++;
+                        DrawPending(target, project.Background, SKRect.Create(cx - x0, cy - y0,
+                            Math.Min(s, frame.WidthPx - cx), Math.Min(s, frame.HeightPx - cy)), previous, map);
+                        continue;
+                    }
                     var cell = state.CellAt(cx, cy, stamp);
                     foreach (var piece in cell.Pieces)
                     {
@@ -306,7 +359,7 @@ public sealed class PreviewRenderer : IDisposable
         }
 
         _surfaceMap = map;
-        _lastHadReference = reference > 0;
+        _lastHadReference = reference > 0 || deferred > 0 || InMotion;
         if (!_lastHadReference && _back is not null)
         {
             _back.Dispose();
@@ -315,7 +368,7 @@ public sealed class PreviewRenderer : IDisposable
         }
         var destination = SKRect.Create((float)(view.PanX + x0 / k), (float)(view.PanY + y0 / k), (float)(width / k), (float)(height / k));
         return new PreviewFrame(frame, k, x0, y0, width, height, content, destination, visible, pending, reference, below,
-            clock.Elapsed.TotalMilliseconds, failed);
+            clock.Elapsed.TotalMilliseconds, failed, deferred);
     }
 
     /// <summary>
@@ -420,7 +473,8 @@ public sealed class PreviewRenderer : IDisposable
         state.Dispose();
     }
 
-    private void ApplyScene()
+    /// <summary>Applies the scene of the last <see cref="SetScene"/> that changed it; false when there was none.</summary>
+    private bool ApplyScene()
     {
         Project? project;
         IReadOnlyDictionary<SourceId, ISourceImage>? sources;
@@ -429,9 +483,10 @@ public sealed class PreviewRenderer : IDisposable
             (project, sources) = (_pendingProject, _pendingSources);
             (_pendingProject, _pendingSources) = (null, null);
         }
-        if (project is null || sources is null) return;
+        if (project is null || sources is null) return false;
 
         foreach (var f in _frames.ToArray()) Retire(f);
+        if (project.BezierStrips.Count == 0) _bakePool.Clear(); // about 92 MiB per buffer
         if (_project is not null && _project.Canvas != project.Canvas) _dropPrevious = true;
 
         foreach (var id in _textures.Keys.ToArray())
@@ -465,6 +520,7 @@ public sealed class PreviewRenderer : IDisposable
         }
         _project = project;
         _sources = sources;
+        return true;
     }
 
     public void Dispose()

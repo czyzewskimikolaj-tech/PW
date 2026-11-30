@@ -82,4 +82,43 @@ public class ShaderBezierBakePoolTests
         Assert.Equal(states + 4, preview.Stats.FrameStates);
         Assert.Equal(created, preview.BakeBuffersCreated);
     }
+
+    /// <summary>A returned buffer forgets its baker, so the pool does not keep a replaced scene's strip index alive.</summary>
+    [Fact]
+    public void Returned_buffers_keep_no_baker()
+    {
+        var scene = RenderScenes.ThreeBeziersWithSet();
+        var pool = new BezierBakePool();
+        using var order = new OrderMapTexture(OrderMap.Bake(scene.Project));
+        using (var shader = WeaveShader.Create(scene.Project, scene.Sources, PixelFrame.Of(scene.Project.Canvas), order, pool))
+            new CpuTileRenderer(shader).Render8(Whole);
+        Assert.True(pool.FreeCount >= 1);
+        var buffers = pool.Rent();
+        Assert.Null(buffers.Scratch.DemandOwner);
+        Assert.Null(buffers.Scratch.DemandTile);
+    }
+
+    /// <summary>A scene without Bézier strips frees the preview's bake buffers; a scene with them allocates again.</summary>
+    [Fact]
+    public void Preview_frees_the_bake_buffers_for_a_scene_without_bezier_strips()
+    {
+        var beziers = RenderScenes.ThreeBeziersWithSet();
+        var plain = PreviewKit.Scene("AlphaEdge");
+        Assert.Empty(plain.Project.BezierStrips);
+        using var preview = new PreviewRenderer();
+        var view = PreviewKit.View("fit");
+        preview.SetScene(beziers.Project, beziers.Sources);
+        PreviewKit.Settled(preview, view);
+        Assert.True(preview.BakeBuffersFree >= 1);
+        var created = preview.BakeBuffersCreated;
+
+        preview.SetScene(plain.Project, plain.Sources);
+        PreviewKit.Settled(preview, view);
+        Assert.Equal(0, preview.BakeBuffersFree);
+
+        preview.SetScene(beziers.Project, beziers.Sources);
+        PreviewKit.Settled(preview, view);
+        Assert.True(preview.BakeBuffersCreated > created);
+        Assert.True(preview.BakeBuffersFree >= 1);
+    }
 }

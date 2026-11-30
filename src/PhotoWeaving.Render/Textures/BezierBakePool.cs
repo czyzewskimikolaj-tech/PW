@@ -11,7 +11,8 @@ internal sealed class BezierBakeBuffers
 
 /// <summary>
 /// Free <see cref="BezierBakeBuffers"/>. A shader rents one per bake and returns it once the layers are copied, so shaders
-/// sharing a pool (preview frames of successive zoom levels) reuse the buffers instead of allocating new ones.
+/// sharing a pool (preview frames of successive zoom levels) reuse the buffers instead of allocating new ones. A returned
+/// buffer keeps no reference to its last baker (and through it to that scene's strip index).
 /// </summary>
 internal sealed class BezierBakePool
 {
@@ -28,5 +29,19 @@ internal sealed class BezierBakePool
         return new BezierBakeBuffers();
     }
 
-    public void Return(BezierBakeBuffers buffers) => _free.Add(buffers);
+    public void Return(BezierBakeBuffers buffers)
+    {
+        buffers.Scratch.DemandOwner = null;
+        buffers.Scratch.DemandTile = null;
+        _free.Add(buffers);
+    }
+
+    /// <summary>Free buffers held now.</summary>
+    public int FreeCount => _free.Count;
+
+    /// <summary>Drops the free buffers (a scene without Bézier strips needs none); rented ones come back as usual.</summary>
+    public void Clear()
+    {
+        while (_free.TryTake(out _)) { }
+    }
 }

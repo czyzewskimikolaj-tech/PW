@@ -106,12 +106,20 @@ public sealed class BezierStripIndex
     /// Strips whose reach covers canvas pixel coordinates (x, y), in list order (bottom first), each with the signed distance
     /// from its edge (half width − distance to the polyline).
     /// </summary>
-    public IReadOnlyList<BezierStripHit> Query(double x, double y)
+    public IReadOnlyList<BezierStripHit> Query(double x, double y) => Query(x, y, new QueryBuffer());
+
+    /// <summary>
+    /// <see cref="Query(double, double)"/> into <paramref name="buffer"/>, without allocating once the buffer has grown:
+    /// the returned list is the buffer's and holds until its next query. A buffer serves one thread.
+    /// </summary>
+    public IReadOnlyList<BezierStripHit> Query(double x, double y, QueryBuffer buffer)
     {
-        var best = NewBest();
+        ArgumentNullException.ThrowIfNull(buffer);
+        var best = buffer.Best(Strips.Count);
         if (_nodes.Length > 0)
         {
-            var stack = new Stack<int>();
+            var stack = buffer.Nodes;
+            stack.Clear();
             stack.Push(0);
             while (stack.Count > 0)
             {
@@ -129,7 +137,28 @@ public sealed class BezierStripIndex
                 }
             }
         }
-        return Hits(best);
+        var hits = buffer.Hits;
+        hits.Clear();
+        for (var i = 0; i < best.Length; i++)
+            if (!double.IsPositiveInfinity(best[i]))
+                hits.Add(new BezierStripHit(Strips[i].Id, i, Strips[i].HalfWidthPx - best[i]));
+        return hits;
+    }
+
+    /// <summary>Reusable state of <see cref="Query(double, double, QueryBuffer)"/> for one thread.</summary>
+    public sealed class QueryBuffer
+    {
+        private double[] _best = [];
+
+        internal Stack<int> Nodes { get; } = new();
+        internal List<BezierStripHit> Hits { get; } = new();
+
+        internal double[] Best(int count)
+        {
+            if (_best.Length != count) _best = new double[count];
+            Array.Fill(_best, double.PositiveInfinity);
+            return _best;
+        }
     }
 
     /// <summary>Same result as <see cref="Query"/> by scanning every segment; reference for tests.</summary>

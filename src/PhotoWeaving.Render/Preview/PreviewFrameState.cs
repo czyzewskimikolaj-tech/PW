@@ -70,6 +70,9 @@ internal sealed class PreviewFrameState : IDisposable
     /// <summary>Longest SkSL of the shader pieces built so far; counted only with <see cref="PreviewOptions.MaxShaderSkslLength"/>.</summary>
     public int LongestShaderSksl { get; private set; }
 
+    /// <summary>The cell at (<paramref name="x"/>, <paramref name="y"/>) is built.</summary>
+    public bool HasCell(int x, int y) => _cells.ContainsKey((x, y));
+
     /// <summary>The cell of the frame grid at (<paramref name="x"/>, <paramref name="y"/>), built on first use.</summary>
     public Cell CellAt(int x, int y, long stamp)
     {
@@ -167,11 +170,11 @@ internal sealed class PreviewFrameState : IDisposable
         lock (_sync) _failed.Add(piece);
     }
 
-    /// <summary>Computes the reference pixels of <paramref name="piece"/> (worker thread).</summary>
-    public void RunReference(TileRect piece)
+    /// <summary>Computes the reference pixels of <paramref name="piece"/> (worker thread) on at most <paramref name="maxThreads"/> threads (−1: no limit).</summary>
+    public void RunReference(TileRect piece, int maxThreads = -1)
     {
         if (_cts.IsCancellationRequested) return;
-        var bytes = _referenceRenderer.Value.Render8(piece);
+        var bytes = _referenceRenderer.Value.Render8(piece, maxThreads);
         if (_cts.IsCancellationRequested) return;
         var info = new SKImageInfo(piece.Width, piece.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         var image = SKImage.FromPixelCopy(info, bytes) ?? throw new InvalidOperationException("Reference image failed.");

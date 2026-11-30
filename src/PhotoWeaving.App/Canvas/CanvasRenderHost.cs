@@ -20,7 +20,7 @@ internal readonly record struct CanvasDrawRequest(PreviewView? View, double Rend
 
 /// <summary>Result of one frame (raised on the render thread).</summary>
 internal readonly record struct CanvasFrameInfo(double RenderScale, bool InMotion, int PendingCells, double FrameMilliseconds, bool Gpu,
-    string? Error);
+    string? Error, int DeferredCells = 0);
 
 /// <summary>
 /// Render-thread side of <see cref="PreviewCanvas"/>: owns the <see cref="PreviewRenderer"/>, created on the first frame
@@ -99,12 +99,14 @@ internal sealed class CanvasRenderHost : IDisposable
                 renderer.SetScene(project, sources);
                 _applied = version;
             }
+            renderer.InMotion = request.InMotion;
             canvas.ClipRect(SKRect.Create(view.ViewportWidth, view.ViewportHeight));
             if (project.Background.IsTransparent) DrawChecker(canvas, view, project.Canvas, request);
             var frame = renderer.Render(canvas, view, request.RenderScale);
             if (gpu is not null && request.InMotion) gpu.Flush(true, true); // frame time = CPU + GPU
+            if (frame.DeferredCells > 0) ReferenceCompleted?.Invoke(); // the rest of the new cells in the next frame
             FrameRendered?.Invoke(new CanvasFrameInfo(request.RenderScale, request.InMotion, frame.PendingCells,
-                clock.Elapsed.TotalMilliseconds, gpu is not null, ReferenceError(frame, renderer.LastReferenceError)));
+                clock.Elapsed.TotalMilliseconds, gpu is not null, ReferenceError(frame, renderer.LastReferenceError), frame.DeferredCells));
         }
         catch (Exception e)
         {

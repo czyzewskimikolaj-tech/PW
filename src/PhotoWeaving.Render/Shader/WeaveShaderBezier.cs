@@ -61,16 +61,23 @@ public sealed partial class WeaveShader
     internal BezierTileLayers BakeLayers(TileRect piece, PlannedTile tile, List<IDisposable> owned)
     {
         var (baker, buffers) = RentBaker();
-        var atlas = buffers.Atlas;
         var planned = tile with { Rect = piece };
         var capacity = LayerOptions.CapacityAt(tile.Size);
         var slots = 0;
-        for (var pass = 0; pass < planned.Passes; pass++)
+        try
         {
-            var bake = baker.Bake(planned, pass, atlas, pass * capacity);
-            if (bake.SlotCount == 0) break;
-            slots = pass * capacity + bake.SlotCount;
-            if (bake.SlotCount < capacity) break;
+            for (var pass = 0; pass < planned.Passes; pass++)
+            {
+                var bake = baker.Bake(planned, pass, buffers.Atlas, pass * capacity);
+                if (bake.SlotCount == 0) break;
+                slots = pass * capacity + bake.SlotCount;
+                if (bake.SlotCount < capacity) break;
+            }
+        }
+        catch
+        {
+            _bakePool.Return(buffers);
+            throw;
         }
         var layers = new BezierTileLayers(_bakePool, buffers, piece, tile.Size, slots);
         owned.Add(layers);

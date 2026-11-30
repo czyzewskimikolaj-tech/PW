@@ -52,6 +52,10 @@ public readonly record struct PreviewView(int ViewportWidth, int ViewportHeight,
 /// Pieces whose background reference render failed (<see cref="PreviewRenderer.LastReferenceError"/>): drawn as a placeholder,
 /// not retried for this frame and not counted in <paramref name="PendingCells"/>.
 /// </param>
+/// <param name="DeferredCells">
+/// Visible cells not built in this render (<see cref="PreviewOptions.MotionNewCellsPerFrame"/>): drawn as a placeholder,
+/// built by the next renders.
+/// </param>
 /// <param name="SourcesBelowFrameResolution">
 /// Sources whose texture has fewer pixels than the frame shows (proxy under-resolved at this zoom): where a later
 /// stage loads pyramid tiles after motion stops; passing a finer image in <see cref="PreviewRenderer.SetScene"/>
@@ -59,4 +63,4 @@ public readonly record struct PreviewView(int ViewportWidth, int ViewportHeight,
 /// </param>
 public sealed record PreviewFrame(PixelFrame Frame, double Scale, int ImageX, int ImageY, int Width, int Height, TileRect Content,
     SKRect Destination, int VisibleCells, int PendingCells, int ReferenceCells, IReadOnlyList<SourceId> SourcesBelowFrameResolution,
-    double CpuMilliseconds, int FailedCells = 0);
+    double CpuMilliseconds, int FailedCells = 0, int DeferredCells = 0);
