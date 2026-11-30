@@ -88,6 +88,75 @@ public class ProjectFileTests
     }
 
     [Fact]
+    public void Set_number_and_name_are_saved_and_loaded()
+    {
+        using var dir = new TempDir();
+        var file = dir.PathOf("named.pweave");
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        p = ProjectEdits.AddStripSet(p, out var b);
+        p = ProjectEdits.RenameStripSet(p, b, "Pasy \"ż\"");
+        p = p with { StripSets = ValueList<StripSet>.From(p.StripSets.Reverse()) };
+        ProjectFile.Save(p, file);
+        var json = File.ReadAllText(file);
+        Assert.Contains($"{{\"id\":{b.Value},\"number\":2,\"name\":\"Pasy \\\"ż\\\"\",\"width\"", json);
+        Assert.Contains($"{{\"id\":{a.Value},\"number\":1,\"width\"", json);
+        var loaded = ProjectFile.Load(file).Project;
+        Assert.Equal(p, loaded);
+        Assert.Equal([2, 1], loaded.StripSets.Select(s => s.Number));
+        Assert.Equal("Pasy \"ż\"", loaded.GetStripSet(b).Name);
+        Assert.Null(loaded.GetStripSet(a).Name);
+    }
+
+    [Fact]
+    public void A_file_without_set_numbers_opens_with_numbers_from_list_order()
+    {
+        using var dir = new TempDir();
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        p = ProjectEdits.AddStripSet(p, out var b);
+        p = ProjectEdits.AddStripSet(p, out var c);
+        p = p with { StripSets = ValueList<StripSet>.From([p.GetStripSet(c), p.GetStripSet(a), p.GetStripSet(b)]) };
+        var json = Encoding.UTF8.GetString(ProjectJson.Write(p, dir.Root));
+        var legacy = System.Text.RegularExpressions.Regex.Replace(json, "\"number\":[0-9]+,", "");
+        Assert.DoesNotContain("\"number\"", legacy);
+        var file = dir.PathOf("old.pweave");
+        File.WriteAllText(file, legacy);
+
+        var loaded = ProjectFile.Load(file).Project;
+        Assert.Equal([c, a, b], loaded.StripSets.Select(s => s.Id));
+        Assert.Equal([1, 2, 3], loaded.StripSets.Select(s => s.Number));
+        Assert.All(loaded.StripSets, s => Assert.Null(s.Name));
+        Assert.Empty(loaded.Validate());
+    }
+
+    [Fact]
+    public void Duplicate_set_numbers_in_a_file_are_an_invalid_model()
+    {
+        using var dir = new TempDir();
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out _);
+        p = ProjectEdits.AddStripSet(p, out _);
+        var json = Encoding.UTF8.GetString(ProjectJson.Write(p, dir.Root)).Replace("\"number\":2,", "\"number\":1,");
+        var e = LoadText(dir, json);
+        Assert.Equal(ProjectFileError.InvalidModel, e.Error);
+        Assert.Contains("Duplicate strip set numbers", e.Message);
+    }
+
+    [Theory]
+    [InlineData("Pasy ")]
+    [InlineData(null)]
+    public void A_file_with_an_invalid_set_name_is_an_invalid_model(string? bad)
+    {
+        bad ??= new string('x', StripSet.MaxNameLength + 1);
+        using var dir = new TempDir();
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        p = ProjectEdits.RenameStripSet(p, a, "Pasy");
+        var json = Encoding.UTF8.GetString(ProjectJson.Write(p, dir.Root));
+        Assert.Contains("\"name\":\"Pasy\"", json);
+        var e = LoadText(dir, json.Replace("\"name\":\"Pasy\"", $"\"name\":\"{bad}\""));
+        Assert.Equal(ProjectFileError.InvalidModel, e.Error);
+        Assert.Contains("invalid name", e.Message);
+    }
+
+    [Fact]
     public void Saving_and_loading_leave_the_source_file_untouched()
     {
         using var dir = new TempDir();

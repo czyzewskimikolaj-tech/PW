@@ -327,9 +327,9 @@ public sealed class PanelsTests(ITestOutputHelper output)
         canvas.WidthValue = 200m;
         Assert.Equal(2000, vm.Project.Canvas.WidthPx);
 
-        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-vm2-missing.jpg")), out _));
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-panels-missing.jpg")), out _));
         Assert.True(canvas.HasUpscaleWarning);
-        Assert.Contains("pw-vm2-missing.jpg", canvas.UpscaleWarning);
+        Assert.Contains("pw-panels-missing.jpg", canvas.UpscaleWarning);
         canvas.UseSourceSizeCommand.Execute(null);
         Assert.Equal((1000, 800), (vm.Project.Canvas.WidthPx, vm.Project.Canvas.HeightPx));
     });
@@ -348,6 +348,170 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.Equal(2, vm.Project.StripSets.Count);
         Assert.Equal(3, panels.Sets.Items.Count);
         Assert.True(panels.Sets.Items[^1].IsBezierGroup);
+    });
+
+    [Fact]
+    public void Set_names_stay_when_sets_are_reordered_removed_or_undone() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        AddSet(panels);
+        string Title(int i) => panels.Sets.Items[i].Title;
+        var first = PanelEditor.DefaultSetTitle(1);
+        var second = PanelEditor.DefaultSetTitle(2);
+        Assert.Equal([first, second], new[] { Title(0), Title(1) });
+
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        panels.Sets.MoveDownCommand.Execute(null);
+        Assert.Equal([second, first], new[] { Title(0), Title(1) });
+        Assert.Equal(first, panels.Editor.SetTitle(vm.Project.StripSets[1].Id));
+
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        panels.Sets.RemoveCommand.Execute(null);
+        Assert.Equal(first, Title(0));
+        Assert.True(vm.Undo());
+        Assert.True(vm.Undo());
+        Assert.Equal([first, second], new[] { Title(0), Title(1) });
+        Assert.True(vm.Redo());
+        Assert.Equal([second, first], new[] { Title(0), Title(1) });
+    });
+
+    [Fact]
+    public void Renaming_a_set_is_one_undo_step_and_cancelled_or_unchanged_names_keep_the_previous() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var id = item.Id;
+        var undo = vm.UndoCount;
+
+        panels.Sets.BeginRename(panels.Sets.BezierItem);
+        Assert.False(panels.Sets.BezierItem.IsEditing);
+
+        panels.Sets.BeginRename(item);
+        Assert.True(item.IsEditing);
+        Assert.Equal(PanelEditor.DefaultSetTitle(1), item.EditText);
+        item.EditText = "  Tło  ";
+        panels.Sets.CommitRename(item);
+        Assert.False(item.IsEditing);
+        Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+        Assert.Equal("Tło", item.Title);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        panels.Sets.BeginRename(item);
+        item.EditText = "Tło ";
+        panels.Sets.CommitRename(item);
+        panels.Sets.BeginRename(item);
+        item.EditText = "Inna";
+        panels.Sets.CancelRename(item);
+        panels.Sets.CommitRename(item);
+        Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.Null(vm.Project.GetStripSet(id).Name);
+        Assert.Equal(PanelEditor.DefaultSetTitle(1), item.Title);
+        Assert.True(vm.Redo());
+        Assert.Equal("Tło", item.Title);
+    });
+
+    [Fact]
+    public void An_empty_or_default_name_returns_the_set_to_its_default_name() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var id = item.Id;
+        foreach (var reset in new[] { "   ", " " + PanelEditor.DefaultSetTitle(1) + " " })
+        {
+            panels.Sets.BeginRename(item);
+            item.EditText = "Tło";
+            panels.Sets.CommitRename(item);
+            Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+            var undo = vm.UndoCount;
+
+            panels.Sets.BeginRename(item);
+            item.EditText = reset;
+            panels.Sets.CommitRename(item);
+            Assert.Null(vm.Project.GetStripSet(id).Name);
+            Assert.Equal(PanelEditor.DefaultSetTitle(1), item.Title);
+            Assert.Equal(undo + 1, vm.UndoCount);
+
+            panels.Sets.BeginRename(item);
+            item.EditText = reset;
+            panels.Sets.CommitRename(item);
+            Assert.Equal(undo + 1, vm.UndoCount);
+        }
+    });
+
+    [Fact]
+    public void A_long_name_is_cut_without_splitting_a_surrogate_pair() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var max = StripSet.MaxNameLength;
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('x', max - 1) + "\U0001F600" + "y";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('z', max - 2) + "\U0001F600" + "y";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('z', max - 2) + "\U0001F600", vm.Project.GetStripSet(item.Id).Name);
+    });
+
+    /// <summary>Selecting the single Bézier strips or turning the selected set into a guide picks Curve, selecting a
+    /// photo in the source list picks Select; selecting an existing guide set keeps the tool, and picking by hand
+    /// still works.</summary>
+    [Fact]
+    public void Tools_follow_the_strips_the_guide_type_and_a_selected_photo() => WithPanels((vm, panels) =>
+    {
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-tools-a.jpg")), out _));
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-tools-b.jpg")), out _));
+        var first = AddSet(panels);
+        var second = AddSet(panels);
+        using var tools = new CanvasToolsViewModel(vm, panels);
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+
+        second.SelectedKind = second.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+
+        panels.Sets.Select(first.Id);
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+        panels.Sets.Select(second.Id);
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+
+        panels.Sets.Select(StripSetId.BezierStrips);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Select;
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+        tools.Active = CanvasToolKind.Curve;
+
+        vm.Sources.SelectedItem = vm.Sources.Items[1];
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
+        vm.Sources.SelectedItem = vm.Sources.Items[0];
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+    });
+
+    // The text box cuts pasted text by UTF-16 units, so it can leave the high half of a pair within the limit.
+    [Fact]
+    public void A_name_ending_with_a_lone_high_surrogate_drops_it() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var max = StripSet.MaxNameLength;
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('x', max - 1) + "\uD83D";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+
+        var undo = vm.UndoCount;
+        panels.Sets.BeginRename(item);
+        item.EditText = "a\uDE00b";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+        Assert.Equal(undo, vm.UndoCount);
     });
 
     /// <summary>The list shows the stack from the top; up/down, remove, width and source are one undo
@@ -455,6 +619,138 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.True(vm.CanUndo);
     });
 
+    [Fact]
+    public void Choosing_one_photo_replaces_the_set_cycle_in_one_undo_step() => WithPanels((vm, panels) =>
+    {
+        var (s0, s1) = AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(s0, (SourceId)set.SinglePhoto!.Value);
+        Assert.False(set.IsMultiExpanded);
+        int before = vm.UndoCount;
+
+        set.SinglePhoto = set.AvailableSources.Single(c => (SourceId)c.Value == s1);
+        Assert.Equal([s1], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Equal(s1, (SourceId)set.SinglePhoto!.Value);
+        Assert.False(set.IsMultiExpanded);
+
+        Assert.True(vm.Undo());
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(s0, (SourceId)set.SinglePhoto!.Value);
+        Assert.True(vm.Redo());
+        Assert.Equal(s1, (SourceId)set.SinglePhoto!.Value);
+    });
+
+    [Fact]
+    public void The_cycle_editor_opens_by_itself_when_a_set_alternates_several_photos() => WithPanels((vm, panels) =>
+    {
+        var (s0, s1) = AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.False(set.IsMultiExpanded);
+
+        set.SourceToAdd = set.AvailableSources.Single(c => (SourceId)c.Value == s1);
+        set.AddSourceCommand.Execute(null);
+        Assert.Equal([s0, s1], vm.Project.StripSets[0].SourceIds);
+        Assert.True(set.IsMultiExpanded);
+        Assert.Null(set.SinglePhoto);
+        Assert.Contains("2", set.SinglePhotoPlaceholder);
+
+        // One click on a photo goes back to a single photo; the editor stays as the user left it.
+        set.SinglePhoto = set.AvailableSources.Single(c => (SourceId)c.Value == s0);
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.True(set.IsMultiExpanded);
+
+        // A set opened with several photos shows the editor at once.
+        Assert.True(vm.Undo());
+        var other = AddSet(panels);
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        var reopened = Assert.IsType<StripSetInspectorViewModel>(panels.Content);
+        Assert.NotSame(other, reopened);
+        Assert.True(reopened.IsMultiExpanded);
+    });
+
+    [Fact]
+    public void Canvas_tab_keeps_the_selection_and_a_new_selection_shows_the_selected_item() => WithPanels((vm, panels) =>
+    {
+        Assert.True(panels.IsCanvasTab);
+        Assert.False(panels.HasSelection);
+        panels.IsElementTab = true;
+        Assert.True(panels.IsCanvasTab);
+
+        var first = AddSet(panels);
+        Assert.True(panels.IsElementTab);
+        var id = first.Id;
+
+        panels.IsCanvasTab = true;
+        Assert.Same(panels.Canvas, panels.Content);
+        Assert.Equal(id, panels.SelectedSetId);
+        panels.IsElementTab = true;
+        Assert.Same(first, panels.Content);
+
+        first.ShowBackgroundSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        var second = AddSet(panels);
+        Assert.True(panels.IsElementTab);
+        Assert.NotEqual(id, second.Id);
+    });
+
+    [Fact]
+    public void Shadow_switch_of_a_set_is_the_project_shadow_with_undo_and_redo() => WithPanels((vm, panels) =>
+    {
+        AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.Same(panels.Canvas.Shadow, set.Shadow);
+        Assert.False(panels.IsShadowOn);
+        int before = vm.UndoCount;
+
+        set.Shadow.IsEnabled = true;
+        Assert.True(vm.Project.Shadow.Enabled);
+        Assert.True(panels.IsShadowOn);
+        Assert.Equal(before + 1, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.False(vm.Project.Shadow.Enabled);
+        Assert.False(set.Shadow.IsEnabled);
+        Assert.False(panels.IsShadowOn);
+        Assert.True(vm.Redo());
+        Assert.True(set.Shadow.IsEnabled);
+        Assert.True(panels.IsShadowOn);
+
+        var requested = 0;
+        panels.ShadowSettingsRequested += (_, _) => requested++;
+        set.ShowShadowSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        Assert.Equal(set.Id, panels.SelectedSetId);
+        Assert.Equal(1, requested);
+
+        // A limited shadow is named in text under the shadow fields, not only in the tooltip.
+        set.Shadow.Blur.Value = 0.05;
+        Assert.True(set.Shadow.HasClamp);
+        Assert.Contains(panels.Editor.SetTitle(set.Id), set.Shadow.ClampSummary);
+    });
+
+    [Fact]
+    public void Gap_background_row_of_a_set_opens_the_project_background_on_the_canvas_tab() => WithPanels((vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        Assert.Same(panels.Background, set.Background);
+        int before = vm.UndoCount;
+        var background = 0;
+        var shadow = 0;
+        panels.BackgroundSettingsRequested += (_, _) => background++;
+        panels.ShadowSettingsRequested += (_, _) => shadow++;
+
+        set.ShowBackgroundSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        Assert.Same(panels.Canvas, panels.Content);
+        Assert.Same(panels.Background, panels.Canvas.Background);
+        Assert.Equal(set.Id, panels.SelectedSetId);
+        Assert.Equal((1, 0), (background, shadow));
+        Assert.Equal(before, vm.UndoCount);
+    });
+
     /// <summary>No cut content on every screen of <see cref="LayoutTests"/>; no text shows an unresolved key.</summary>
     [Theory]
     [MemberData(nameof(PanelVariants))]
@@ -519,7 +815,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
             Settle(window);
             if (Ui.SnapshotsRequested)
                 using (var frame = window.CaptureRenderedFrame())
-                    frame?.Save(Path.Combine(Ui.SnapshotDir(), $"VM2-{name}-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
+                    frame?.Save(Path.Combine(Ui.SnapshotDir(), $"panels-{name}-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
             // The right panel content scrolls vertically: it is checked against its own box (full extent, width of the
             // viewport), the rest of the window with that content hidden, so rows below the viewport do not count as cut.
             var scroll = window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll");
@@ -527,6 +823,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
             Assert.True(content.Bounds.Width <= scroll.Viewport.Width + 0.5, $"{name}: content wider than the panel");
             problems.AddRange(Real(LayoutInspector.FindProblems(content, out int inner)).Select(p => $"{name} (panel): {p}"));
             output.WriteLine($"{variant} {language} {name}: right panel content {scroll.Extent.Height:0} of {scroll.Viewport.Height:0} DIP");
+            if (variant == "1366x768" && name is "straight" or "guide" or "brush" && content.DesiredSize.Height > scroll.Viewport.Height + 0.5)
+                problems.Add($"{name}: set inspector scrolls ({content.DesiredSize.Height:0} of {scroll.Viewport.Height:0} DIP)");
             content.IsVisible = false;
             Settle(window);
             problems.AddRange(Real(LayoutInspector.FindProblems(window, out int outer)).Select(p => $"{name}: {p}"));
@@ -598,6 +896,17 @@ public sealed class PanelsTests(ITestOutputHelper output)
         return new[] { outer.X - inner.X, outer.Y - inner.Y, inner.Right - outer.Right, inner.Bottom - outer.Bottom }.Max();
     }
 
+    private static (SourceId, SourceId) AddTwoSources(ProjectViewModel vm)
+    {
+        SourceId a = default, b = default;
+        vm.ApplyEdit(p =>
+        {
+            p = ProjectEdits.AddSource(p, 1200, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "panel-a.jpg")), out a);
+            return ProjectEdits.AddSource(p, 1200, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "panel-b.jpg")), out b);
+        });
+        return (a, b);
+    }
+
     private static StripSetInspectorViewModel AddSet(PanelsViewModel panels)
     {
         panels.Sets.AddCommand.Execute(null);
@@ -606,7 +915,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
 
     private static void WithPanels(Action<ProjectViewModel, PanelsViewModel> body) => Ui.Run(() =>
     {
-        var root = Directory.CreateTempSubdirectory("pw-vm2-");
+        var root = Directory.CreateTempSubdirectory("pw-panels-");
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new NoDialogs());
         var panels = new PanelsViewModel(vm);
         try
@@ -630,7 +939,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
     private static void WithWindow(string variant, string language, Action<MainWindow, ProjectViewModel, PanelsViewModel> body) => Ui.Run(() =>
     {
         Localizer.Instance.SetCulture(CultureInfo.GetCultureInfo(language));
-        var root = Directory.CreateTempSubdirectory("pw-vm2-");
+        var root = Directory.CreateTempSubdirectory("pw-panels-");
         // Discard: tests that leave the project dirty still close the window, so its panels and scene are released.
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new NoDialogs { SaveChanges = SaveChangesAnswer.Discard });
         var window = new MainWindow();

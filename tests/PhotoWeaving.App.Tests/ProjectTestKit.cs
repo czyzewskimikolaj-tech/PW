@@ -164,7 +164,7 @@ internal sealed class ProjectWorld : IAsyncDisposable
 
     public ProjectWorld()
     {
-        _root = Directory.CreateTempSubdirectory("pw-vm1t-");
+        _root = Directory.CreateTempSubdirectory("pw-project-");
         Settings = AppSettings.Defaults(Path.Combine(_root.FullName, "app"));
         Vm = new ProjectViewModel(Settings, Dialogs, Clock);
     }

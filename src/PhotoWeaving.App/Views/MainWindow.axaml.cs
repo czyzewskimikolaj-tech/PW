@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using PhotoWeaving.App.CanvasView;
 using PhotoWeaving.App.Diagnostics;
 using PhotoWeaving.App.Localization;
@@ -346,7 +347,41 @@ public partial class MainWindow : Window
         Panels.SelectionChanging += (_, _) => EntryCommit.CommitFocused(this);
         Closing += OnClosingProject;
         AttachExport(project);
+        AttachStartGuide(project, open);
     }
+
+    /// <summary>Start card, second photo hint and dropped files.</summary>
+    public StartGuideViewModel? StartGuide { get; private set; }
+
+    private void AttachStartGuide(ProjectViewModel project, System.Windows.Input.ICommand open)
+    {
+        var guide = StartGuide = new StartGuideViewModel(project);
+        Closed += (_, _) => guide.Dispose();
+        StartCard.Bind(IsVisibleProperty, guide.ObserveProperty(nameof(StartGuideViewModel.ShowsStartCard), () => guide.ShowsStartCard));
+        SecondPhotoHint.Bind(IsVisibleProperty,
+            guide.ObserveProperty(nameof(StartGuideViewModel.ShowsSecondPhotoHint), () => guide.ShowsSecondPhotoHint));
+        StartAddPhotosButton.Command = project.Sources.ImportCommand;
+        StartOpenProjectButton.Command = open;
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    private static void OnDragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (StartGuide is not { } guide) return;
+        var paths = DroppedPaths(e.DataTransfer);
+        if (paths.Count == 0) return;
+        e.Handled = true;
+        EntryCommit.CommitFocused(this);
+        await guide.DropAsync(paths);
+    }
+
+    /// <summary>Local paths of the files in a drop; items without one (virtual files) are left out.</summary>
+    internal static IReadOnlyList<string> DroppedPaths(IDataTransfer data) =>
+        data.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
 
     /// <summary>Export window while it is open.</summary>
     internal ExportWindow? ExportDialog { get; private set; }

@@ -31,12 +31,17 @@ public sealed class StripSetInspectorViewModel : ObservableObject
     private readonly NumberFieldViewModel[] _fields;
     private SetSourceEntry? _selectedSource;
     private ChoiceItem? _sourceToAdd;
+    private bool _isMultiExpanded;
 
-    public StripSetInspectorViewModel(PanelEditor editor, StripSetId id, BackgroundEditorViewModel background)
+    public StripSetInspectorViewModel(PanelEditor editor, StripSetId id, BackgroundEditorViewModel background,
+        ShadowEditorViewModel shadow, Action showShadowSettings, Action showBackgroundSettings)
     {
         _editor = editor;
         Id = id;
         Background = background;
+        Shadow = shadow;
+        ShowShadowSettingsCommand = new RelayCommand(showShadowSettings);
+        ShowBackgroundSettingsCommand = new RelayCommand(showBackgroundSettings);
         Kinds = new ObservableCollection<ChoiceItem>(Enum.GetValues<SetKind>().Select(k => new ChoiceItem(k, () => KindLabel(k))));
 
         Angle = new NumberFieldViewModel(editor, "Set_Angle", NumberKind.Angle, () => Set.Geometry.AngleDeg,
@@ -72,6 +77,15 @@ public sealed class StripSetInspectorViewModel : ObservableObject
 
     public string Title => _editor.SetTitle(Id);
     public BackgroundEditorViewModel Background { get; }
+
+    /// <summary>Project shadow, the same one as on the canvas tab (one switch for all sets).</summary>
+    public ShadowEditorViewModel Shadow { get; }
+
+    /// <summary>Opens the "Canvas &amp; shadow" tab at the shadow section (shadow parameters and project background).</summary>
+    public RelayCommand ShowShadowSettingsCommand { get; }
+
+    /// <summary>Opens the "Canvas &amp; shadow" tab at the project background (the colour of the gaps).</summary>
+    public RelayCommand ShowBackgroundSettingsCommand { get; }
 
     public ObservableCollection<ChoiceItem> Kinds { get; }
 
@@ -118,6 +132,34 @@ public sealed class StripSetInspectorViewModel : ObservableObject
     /// <summary>Sources of the set in cycle order (strip 0 gets the first).</summary>
     public ObservableCollection<SetSourceEntry> Sources { get; } = [];
     public bool HasNoSources => Sources.Count == 0;
+
+    /// <summary>
+    /// The one photo on all strips of the set: the only source of the cycle, or null when the cycle is empty or alternates
+    /// several photos. Choosing a photo replaces the whole cycle with it (one undo step).
+    /// </summary>
+    public ChoiceItem? SinglePhoto
+    {
+        get => Sources.Count == 1 ? AvailableSources.FirstOrDefault(c => (SourceId)c.Value == Sources[0].SourceId) : null;
+        set
+        {
+            if (_editor.IsRefreshing || value is null) return;
+            var sid = (SourceId)value.Value;
+            if (Set.SourceIds is [var only] && only == sid) return;
+            if (!EditSources(_ => [sid])) OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Text of the photo box when it shows no single photo: no photo, or several alternating.</summary>
+    public string SinglePhotoPlaceholder => Sources.Count == 0
+        ? Localizer.Instance["Set_PhotoNone"]
+        : string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Set_PhotoSeveral"], Sources.Count);
+
+    /// <summary>The cycle editor (several photos alternating) is open; opens by itself while the set has more than one photo.</summary>
+    public bool IsMultiExpanded
+    {
+        get => _isMultiExpanded;
+        set => SetField(ref _isMultiExpanded, value);
+    }
 
     public SetSourceEntry? SelectedSource
     {
@@ -167,6 +209,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
             PairPatternViewModel.SyncPairs(_editor, Id, Pairs);
             OnPropertyChanged(nameof(HasPairs));
             Background.Refresh();
+            Shadow.Refresh();
         });
     }
 
@@ -289,6 +332,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         foreach (var e in Sources) e.Name = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Set_SourceEntry"],
             e.Index + 1, _editor.SourceName(e.SourceId));
         OnPropertyChanged(nameof(HasNoSources));
+        if (Sources.Count > 1) IsMultiExpanded = true;
 
         var available = p.Sources.Select(s => s.Id).ToList();
         if (!AvailableSources.Select(c => (SourceId)c.Value).SequenceEqual(available))
@@ -302,6 +346,8 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         {
             foreach (var c in AvailableSources) c.Refresh();
         }
+        OnPropertyChanged(nameof(SinglePhoto));
+        OnPropertyChanged(nameof(SinglePhotoPlaceholder));
         RefreshSourceCommands();
     }
 

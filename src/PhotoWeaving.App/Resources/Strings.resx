@@ -60,7 +60,7 @@
     <value>_Redo</value>
   </data>
   <data name="View_LeftPanel" xml:space="preserve">
-    <value>_Sources and sets panel</value>
+    <value>_Photos and sets panel</value>
   </data>
   <data name="View_RightPanel" xml:space="preserve">
     <value>_Parameters panel</value>
@@ -69,19 +69,22 @@
     <value>_Hide or show panels</value>
   </data>
   <data name="Tool_Select" xml:space="preserve">
-    <value>Select</value>
+    <value>Crop</value>
   </data>
   <data name="Tool_Curve" xml:space="preserve">
     <value>Curve</value>
   </data>
+  <data name="Tool_Select_Label" xml:space="preserve"><value>Crop (V)</value></data>
+  <data name="Tool_Curve_Label" xml:space="preserve"><value>Curve (P)</value></data>
+  <data name="Tool_Brush_Label" xml:space="preserve"><value>Weave (B)</value></data>
   <data name="Tool_Curve_Unavailable" xml:space="preserve">
-    <value>Curve (P): select a Bézier guide set or the single Bézier strips first</value>
+    <value>Curve (P): select an “Along a curve” set or the ribbons first</value>
   </data>
   <data name="Tool_Brush" xml:space="preserve">
-    <value>Brush</value>
+    <value>Weave</value>
   </data>
   <data name="Tool_Brush_Unavailable" xml:space="preserve">
-    <value>Brush (over/under): needs two strip sets, or a set and Bézier strips</value>
+    <value>Weave (over/under): needs two strip sets, or a set and ribbons</value>
   </data>
   <data name="Export_Button" xml:space="preserve">
     <value>Export</value>
@@ -90,13 +93,13 @@
     <value>Export: not available yet</value>
   </data>
   <data name="Panel_Left_Title" xml:space="preserve">
-    <value>Sources and sets</value>
+    <value>Photos and sets</value>
   </data>
   <data name="Panel_Right_Title" xml:space="preserve">
     <value>Parameters</value>
   </data>
   <data name="Panel_Left_Toggle" xml:space="preserve">
-    <value>Show or hide the sources and sets panel</value>
+    <value>Show or hide the photos and sets panel</value>
   </data>
   <data name="Panel_Right_Toggle" xml:space="preserve">
     <value>Show or hide the parameters panel</value>
@@ -116,23 +119,23 @@
   <data name="Status_NoValue" xml:space="preserve">
     <value>–</value>
   </data>
-  <!-- VM1: project document, sources panel, dialogs -->
+  <!-- Project document, sources panel, dialogs -->
   <data name="Window_TitleFormat" xml:space="preserve"><value>{0}{1} — {2}</value></data>
   <data name="Project_Untitled" xml:space="preserve"><value>Untitled</value></data>
-  <data name="Sources_Title" xml:space="preserve"><value>Sources</value></data>
+  <data name="Sources_Title" xml:space="preserve"><value>Photos</value></data>
   <data name="Sources_Count" xml:space="preserve"><value>{0}/{1}</value></data>
-  <data name="Sources_Add" xml:space="preserve"><value>Add…</value></data>
-  <data name="Sources_Add_Tip" xml:space="preserve"><value>Import JPEG, PNG, WebP or TIFF images (up to 4 sources)</value></data>
+  <data name="Sources_Add" xml:space="preserve"><value>Add photos…</value></data>
+  <data name="Sources_Add_Tip" xml:space="preserve"><value>Import JPEG, PNG, WebP or TIFF images (up to 4 photos)</value></data>
   <data name="Sources_Remove" xml:space="preserve"><value>Remove</value></data>
-  <data name="Sources_Empty" xml:space="preserve"><value>No sources yet. Add 1–4 images.</value></data>
-  <data name="Sources_LimitReached" xml:space="preserve"><value>The project has 4 sources, the most allowed. Remove one to add another.</value></data>
-  <data name="Sources_LimitSkipped" xml:space="preserve"><value>A project can have at most {0} sources; files skipped: {1}.</value></data>
+  <data name="Sources_Empty" xml:space="preserve"><value>No photos yet. Add 1–4 photos.</value></data>
+  <data name="Sources_LimitReached" xml:space="preserve"><value>The project has 4 photos, the most allowed. Remove one to add another.</value></data>
+  <data name="Sources_LimitSkipped" xml:space="preserve"><value>A project can have at most {0} photos; files skipped: {1}.</value></data>
   <data name="Source_State_Checking" xml:space="preserve"><value>Checking file…</value></data>
-  <data name="Source_State_Loading" xml:space="preserve"><value>Loading proxy…</value></data>
-  <data name="Source_State_Proxy" xml:space="preserve"><value>Proxy, pyramid queued</value></data>
-  <data name="Source_State_Building" xml:space="preserve"><value>Proxy, pyramid {0:P0}</value></data>
+  <data name="Source_State_Loading" xml:space="preserve"><value>Loading preview…</value></data>
+  <data name="Source_State_Proxy" xml:space="preserve"><value>Preview ready · queued</value></data>
+  <data name="Source_State_Building" xml:space="preserve"><value>Preview ready · full quality: {0:P0}</value></data>
   <data name="Source_State_Ready" xml:space="preserve"><value>Full resolution</value></data>
-  <data name="Source_State_ProxyOnly" xml:space="preserve"><value>Proxy only</value></data>
+  <data name="Source_State_ProxyOnly" xml:space="preserve"><value>Preview only (limited export)</value></data>
   <data name="Source_State_Failed" xml:space="preserve"><value>Cannot read</value></data>
   <data name="Source_State_Missing" xml:space="preserve"><value>File missing</value></data>
   <data name="Source_Detail_Missing" xml:space="preserve"><value>The file is not at its saved location. Locate it to continue.</value></data>
@@ -165,8 +168,8 @@
   <data name="Export_Error_WriteFile" xml:space="preserve"><value>Could not write {0}: check access to the folder and the free disk space.</value></data>
   <data name="Export_Error_WriteDenied" xml:space="preserve"><value>Could not write {0}: access to the file or folder is denied, or the file is open in another program.</value></data>
   <data name="Export_Error_DiskFull" xml:space="preserve"><value>Could not write {0}: the disk is full.</value></data>
-  <data name="Export_Error_SourceRead" xml:space="preserve"><value>Could not read the source {0}: {1}.</value></data>
-  <data name="Export_Error_SourceData" xml:space="preserve"><value>A source or its cached data could not be read.</value></data>
+  <data name="Export_Error_SourceRead" xml:space="preserve"><value>Could not read the photo {0}: {1}.</value></data>
+  <data name="Export_Error_SourceData" xml:space="preserve"><value>A photo or its cached data could not be read.</value></data>
   <data name="ProjectFile_Error_WriteFailed" xml:space="preserve"><value>the file cannot be written</value></data>
   <data name="ProjectFile_Error_TargetIsSource" xml:space="preserve"><value>this is a source image of the project and is never overwritten. Choose another name.</value></data>
   <data name="Status_CacheUsage" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -186,7 +189,7 @@
   <data name="Dialog_Later" xml:space="preserve"><value>Later</value></data>
   <data name="Dialog_Open_Title" xml:space="preserve"><value>Open project</value></data>
   <data name="Dialog_SaveAs_Title" xml:space="preserve"><value>Save project as</value></data>
-  <data name="Dialog_Import_Title" xml:space="preserve"><value>Add sources</value></data>
+  <data name="Dialog_Import_Title" xml:space="preserve"><value>Add photos</value></data>
   <data name="Dialog_Relink_Title" xml:space="preserve"><value>Locate "{0}"</value></data>
   <data name="FileType_Project" xml:space="preserve"><value>PhotoWeaving project</value></data>
   <data name="FileType_Images" xml:space="preserve"><value>Images (JPEG, PNG, WebP, TIFF)</value></data>
@@ -197,7 +200,7 @@
     <value>{0} × {1} px</value>
   </data>
   <data name="Canvas_PendingFormat" xml:space="preserve">
-    <value>Computing fragments: {0}</value>
+    <value>Sharpening preview… ({0})</value>
   </data>
   <data name="Canvas_FitView" xml:space="preserve">
     <value>Fit view</value>
@@ -221,29 +224,39 @@
   <data name="Sets_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Sets_MoveUp" xml:space="preserve"><value>Move up (decides ties in the weave order)</value></data>
   <data name="Sets_MoveDown" xml:space="preserve"><value>Move down</value></data>
-  <data name="Sets_LimitReached" xml:space="preserve"><value>A project has at most {0} strip sets. Single Bézier strips do not count.</value></data>
+  <data name="Sets_Rename" xml:space="preserve"><value>Set name</value></data>
+  <data name="Sets_LimitReached" xml:space="preserve"><value>A project has at most {0} strip sets. Ribbons do not count.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Set {0}</value></data>
   <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}°</value></data>
-  <data name="Sets_BezierTitle" xml:space="preserve"><value>Bézier strips</value></data>
+  <data name="Sets_BezierTitle" xml:space="preserve"><value>Ribbons</value></data>
   <data name="Sets_BezierDetail" xml:space="preserve"><value>Strips: {0}</value></data>
   <data name="SetKind_Straight" xml:space="preserve"><value>Straight</value></data>
   <data name="SetKind_Sine" xml:space="preserve"><value>Sine</value></data>
-  <data name="SetKind_Guide" xml:space="preserve"><value>Bézier guide</value></data>
+  <data name="SetKind_Guide" xml:space="preserve"><value>Along a curve</value></data>
   <data name="Set_Kind" xml:space="preserve"><value>Type</value></data>
   <data name="Set_GuideHint" xml:space="preserve"><value>Edit the guide on the canvas with the Curve tool (P): drag nodes and handles, double-click the curve to add a node.</value></data>
   <data name="Set_Angle" xml:space="preserve"><value>Angle</value></data>
   <data name="Set_Width" xml:space="preserve"><value>Width</value></data>
-  <data name="Set_Offset" xml:space="preserve"><value>Phase shift</value></data>
+  <data name="Set_Offset" xml:space="preserve"><value>Offset</value></data>
   <data name="Set_Amplitude" xml:space="preserve"><value>Amplitude</value></data>
   <data name="Set_Frequency" xml:space="preserve"><value>Frequency</value></data>
   <data name="Set_Phase" xml:space="preserve"><value>Phase</value></data>
-  <data name="Set_GapSection" xml:space="preserve"><value>Gap</value></data>
   <data name="Set_GapEnabled" xml:space="preserve"><value>Gap between strips</value></data>
   <data name="Set_GapWidth" xml:space="preserve"><value>Gap width</value></data>
-  <data name="Set_SourcesSection" xml:space="preserve"><value>Sources, in turn on strips</value></data>
-  <data name="Set_NoSources" xml:space="preserve"><value>No source: the strips are transparent.</value></data>
+  <data name="Set_Photo" xml:space="preserve"><value>Photo</value></data>
+  <data name="Set_PhotoName" xml:space="preserve"><value>Photo on the strips</value></data>
+  <data name="Set_PhotoNone" xml:space="preserve"><value>No photo</value></data>
+  <data name="Set_PhotoSeveral" xml:space="preserve"><value>Several alternating ({0})</value></data>
+  <data name="Set_MultiPhotos" xml:space="preserve"><value>Several photos alternating…</value></data>
+  <data name="Set_GapBackground" xml:space="preserve"><value>Background</value></data>
+  <data name="Set_GapBackgroundName" xml:space="preserve"><value>Change background…</value></data>
+  <data name="Set_GapBackgroundHint" xml:space="preserve"><value>Change the background on the “Canvas &amp; shadow” tab. It is shared by the whole project: gaps and uncovered canvas.</value></data>
+  <data name="Set_ShadowEnabled" xml:space="preserve"><value>Shadow between strips</value></data>
+  <data name="Set_ShadowSettings" xml:space="preserve"><value>Settings…</value></data>
+  <data name="Set_ShadowSettingsName" xml:space="preserve"><value>Shadow settings…</value></data>
+  <data name="Set_NoSources" xml:space="preserve"><value>No photo: the strips are transparent.</value></data>
   <data name="Set_SourceEntry" xml:space="preserve"><value>{0}. {1}</value></data>
-  <data name="Set_SourceToAdd" xml:space="preserve"><value>Source to add</value></data>
+  <data name="Set_SourceToAdd" xml:space="preserve"><value>Photo to add</value></data>
   <data name="Set_AddSource" xml:space="preserve"><value>Add</value></data>
   <data name="Set_SourceUp" xml:space="preserve"><value>Earlier in the cycle</value></data>
   <data name="Set_SourceDown" xml:space="preserve"><value>Later in the cycle</value></data>
@@ -272,13 +285,16 @@
   <data name="Bezier_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Bezier_MoveUp" xml:space="preserve"><value>Move up the stack</value></data>
   <data name="Bezier_MoveDown" xml:space="preserve"><value>Move down the stack</value></data>
-  <data name="Bezier_Empty" xml:space="preserve"><value>No single Bézier strips.</value></data>
-  <data name="Bezier_LimitReached" xml:space="preserve"><value>A project has at most {0} single Bézier strips.</value></data>
+  <data name="Bezier_Empty" xml:space="preserve"><value>No ribbons.</value></data>
+  <data name="Bezier_LimitReached" xml:space="preserve"><value>A project has at most {0} ribbons.</value></data>
   <data name="Bezier_ItemTitle" xml:space="preserve"><value>Strip {0}</value></data>
-  <data name="Bezier_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Bezier_Source" xml:space="preserve"><value>Photo</value></data>
   <data name="Bezier_NoSource" xml:space="preserve"><value>none (transparent)</value></data>
-  <data name="Inspector_ShowCanvas" xml:space="preserve"><value>Canvas settings</value></data>
   <data name="Inspector_LengthUnit" xml:space="preserve"><value>Unit of lengths</value></data>
+  <data name="Inspector_ElementTab" xml:space="preserve"><value>Selected item</value></data>
+  <data name="Inspector_ElementTabHint" xml:space="preserve"><value>Select a photo or a set on the left.</value></data>
+  <data name="Inspector_CanvasTab" xml:space="preserve"><value>Canvas &amp; shadow</value></data>
+  <data name="Inspector_ShadowOn" xml:space="preserve"><value>Shadow on</value></data>
   <data name="Canvas_Title" xml:space="preserve"><value>Canvas</value></data>
   <data name="Canvas_Summary" xml:space="preserve"><value>{0} × {1} px, {2:0.0} Mpx</value></data>
   <data name="Canvas_Unit" xml:space="preserve"><value>Unit</value></data>
@@ -287,8 +303,8 @@
   <data name="Canvas_Dpi" xml:space="preserve"><value>DPI</value></data>
   <data name="Canvas_Limits" xml:space="preserve"><value>Limit: {0} Mpx and {1:N0} px per side.</value></data>
   <data name="Canvas_UpscaleWarning" xml:space="preserve"><value>{0} is enlarged to {1:0}% (above 100%).</value></data>
-  <data name="Canvas_BaseSource" xml:space="preserve"><value>Size from a source</value></data>
-  <data name="Canvas_UseSourceSize" xml:space="preserve"><value>Use source size</value></data>
+  <data name="Canvas_BaseSource" xml:space="preserve"><value>Size from a photo</value></data>
+  <data name="Canvas_UseSourceSize" xml:space="preserve"><value>Use photo size</value></data>
   <data name="Canvas_Background" xml:space="preserve"><value>Project background</value></data>
   <data name="Shadow_Title" xml:space="preserve"><value>Shadow</value></data>
   <data name="Shadow_Enabled" xml:space="preserve"><value>Cast shadow</value></data>
@@ -298,8 +314,10 @@
   <data name="Shadow_OffsetY" xml:space="preserve"><value>Offset Y</value></data>
   <data name="Shadow_ClampHeader" xml:space="preserve"><value>Limited by strip size:</value></data>
   <data name="Shadow_ClampItem" xml:space="preserve"><value>{0}: {1}% applied</value></data>
-  <data name="Shadow_ClampHint" xml:space="preserve"><value>Blur + offset is at most half the pitch of a set, or half the width of a Bézier strip.</value></data>
+  <data name="Shadow_ClampHint" xml:space="preserve"><value>Blur + offset is at most half the pitch of a set, or half the width of a ribbon.</value></data>
   <data name="Shadow_ClampWarning" xml:space="preserve"><value>Shadow limited by strip size</value></data>
+  <data name="Shadow_ClampSummary" xml:space="preserve"><value>Shadow limited by strip size: {0}.</value></data>
+  <data name="Shadow_ClampSummaryItem" xml:space="preserve"><value>{0} ({1}%)</value></data>
   <data name="Shadow_Error_Blur" xml:space="preserve"><value>Blur cannot be negative.</value></data>
   <data name="Shadow_Error_Opacity" xml:space="preserve"><value>Opacity must be between 0 and 100%.</value></data>
   <data name="Canvas_Error_Rejected" xml:space="preserve"><value>Canvas {0} rejected: {1}</value></data>
@@ -311,24 +329,24 @@
   <data name="Canvas_Error_Dpi" xml:space="preserve"><value>DPI must be a positive number.</value></data>
   <data name="Canvas_Error_StripLimit" xml:space="preserve"><value>Canvas rejected: {0} would have more than {1} strips. Widen its strips first.</value></data>
   <data name="Canvas_Error_TableError" xml:space="preserve"><value>Canvas rejected: on it the wave of {0} would exceed the {1} px accuracy limit.</value></data>
-  <data name="SourceInspector_Hint" xml:space="preserve"><value>X, Y: source centre from the canvas centre. Scale 100 % = one source pixel per canvas pixel.</value></data>
+  <data name="SourceInspector_Hint" xml:space="preserve"><value>X, Y: photo centre from the canvas centre. Scale 100 % = one photo pixel per canvas pixel.</value></data>
   <data name="SourceInspector_X" xml:space="preserve"><value>X</value></data>
   <data name="SourceInspector_Y" xml:space="preserve"><value>Y</value></data>
   <data name="SourceInspector_Scale" xml:space="preserve"><value>Scale</value></data>
   <data name="SourceInspector_Rotation" xml:space="preserve"><value>Rotation</value></data>
-  <data name="SourceInspector_Upscaled" xml:space="preserve"><value>Source upscaled above 100 %.</value></data>
+  <data name="SourceInspector_Upscaled" xml:space="preserve"><value>Photo upscaled above 100 %.</value></data>
   <data name="SourceInspector_Fill" xml:space="preserve"><value>Fill frame</value></data>
-  <data name="SourceInspector_Fill_Tip" xml:space="preserve"><value>Centre the source and scale it to cover the whole canvas; rotation stays.</value></data>
-  <data name="SourceInspector_Fit" xml:space="preserve"><value>Fit</value></data>
-  <data name="SourceInspector_Fit_Tip" xml:space="preserve"><value>Centre the source and scale it so all of it is inside the canvas; rotation stays.</value></data>
+  <data name="SourceInspector_Fill_Tip" xml:space="preserve"><value>Centre the photo and scale it to cover the whole canvas; rotation stays.</value></data>
+  <data name="SourceInspector_Fit" xml:space="preserve"><value>Fit in canvas</value></data>
+  <data name="SourceInspector_Fit_Tip" xml:space="preserve"><value>Centre the photo and scale it so all of it is inside the canvas; rotation stays.</value></data>
   <data name="SourceInspector_Reset" xml:space="preserve"><value>Reset</value></data>
   <data name="SourceInspector_Reset_Tip" xml:space="preserve"><value>Placement after import: no rotation, centred, covering the canvas.</value></data>
   <data name="SourceInspector_Error_Invalid" xml:space="preserve"><value>Scale must be greater than 0 and all values finite.</value></data>
-  <data name="Tool_Select_Tip" xml:space="preserve"><value>Select (V). Selected source: drag to move, corner to scale, handle above or Ctrl + drag to rotate (Shift: 15° steps), Ctrl + wheel to scale about the cursor, Esc to cancel.</value></data>
+  <data name="Tool_Select_Tip" xml:space="preserve"><value>Crop (V). Selected photo: drag to move, corner to scale, handle above or Ctrl + drag to rotate (Shift: 15° steps), Ctrl + wheel to scale about the cursor, Esc to cancel.</value></data>
   <data name="Tool_Curve_Tip" xml:space="preserve"><value>Curve (P). Drag a node or a handle; double-click the curve to add a node; click a node and press Delete to remove it; Esc cancels a drag.</value></data>
   <data name="Curve_Blocked_TurnsBack" xml:space="preserve"><value>The guide cannot turn back against the set direction; the point stops at the last allowed place.</value></data>
   <data name="Curve_Error_MinNodes" xml:space="preserve"><value>A curve needs at least 2 nodes.</value></data>
-  <data name="Tool_Brush_Tip" xml:space="preserve"><value>Brush (B). Click a crossing to flip it; drag to paint over or under (X swaps) for the selected set, or for the set where the stroke starts.</value></data>
+  <data name="Tool_Brush_Tip" xml:space="preserve"><value>Weave (B). Click a crossing to flip it; drag to paint over or under (X swaps) for the selected set, or for the set where the stroke starts.</value></data>
   <data name="Brush_Title" xml:space="preserve"><value>Brush: over/under</value></data>
   <data name="Brush_Mode" xml:space="preserve"><value>Mode (X)</value></data>
   <data name="Brush_Up" xml:space="preserve"><value>Over</value></data>
@@ -337,7 +355,7 @@
   <data name="Overrides_Count" xml:space="preserve"><value>Overrides: {0}</value></data>
   <data name="Overrides_Clear" xml:space="preserve"><value>Clear all</value></data>
   <data name="Brush_NoCrossing" xml:space="preserve"><value>No crossing of two visible strips here.</value></data>
-  <data name="Brush_BezierOrder" xml:space="preserve"><value>Bézier strips among themselves follow the list order.</value></data>
+  <data name="Brush_BezierOrder" xml:space="preserve"><value>Ribbons among themselves follow the list order.</value></data>
   <data name="Brush_NoSet" xml:space="preserve"><value>Select a set or start the stroke on a strip.</value></data>
   <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Curve (P). Click to place the nodes of a new strip (drag to pull handles); Enter or double-click ends, Esc cancels. Click a curve to select its strip; click past a selected end node to extend the strip.</value></data>
   <data name="Export_Format_Jpeg" xml:space="preserve"><value>JPEG</value></data>
@@ -361,14 +379,14 @@
   <data name="Export_Block_InvalidLongSide" xml:space="preserve"><value>The longer side must be between 1 and {0:N0} px.</value></data>
   <data name="Export_Block_InvalidQuality" xml:space="preserve"><value>Quality must be between 1 and 100.</value></data>
   <data name="Export_Block_InsufficientDiskSpace" xml:space="preserve"><value>Not enough disk space: the export needs {0}, {1} is free.</value></data>
-  <data name="Export_Block_SourceWithoutProxy" xml:space="preserve"><value>Source {0} has no preview yet (still loading or unreadable).</value></data>
+  <data name="Export_Block_SourceWithoutProxy" xml:space="preserve"><value>Photo {0} has no preview yet (still loading or unreadable).</value></data>
   <data name="Export_Block_FullResolutionUnavailable" xml:space="preserve"><value>Full resolution is unavailable. {0} Versions up to {1:N0} px on the longer side can be exported now from the previews; changing the cache folder may unlock full resolution.</value></data>
   <data name="Export_Block_NoFolder" xml:space="preserve"><value>Choose a folder for the files.</value></data>
   <data name="Export_Block_InvalidName" xml:space="preserve"><value>The file name is empty or contains a character that is not allowed (\ / : * ? " &lt; &gt; |).</value></data>
   <data name="Export_Reason_CacheLimit" xml:space="preserve"><value>The cache limit is too small ({0} missing).</value></data>
   <data name="Export_Reason_DiskSpace" xml:space="preserve"><value>The cache disk has too little free space ({0} missing).</value></data>
   <data name="Export_Reason_CacheUnavailable" xml:space="preserve"><value>The cache folder cannot be used.</value></data>
-  <data name="Export_Reason_PyramidsPending" xml:space="preserve"><value>Full-resolution copies of the sources are still being prepared.</value></data>
+  <data name="Export_Reason_PyramidsPending" xml:space="preserve"><value>Full-resolution copies of the photos are still being prepared.</value></data>
   <data name="Export_Overwrite_Warning" xml:space="preserve"><value>These files already exist and will be replaced: {0}</value></data>
   <data name="Export_Status_Running" xml:space="preserve"><value>Exporting… {0:P0}</value></data>
   <data name="Export_Status_Done" xml:space="preserve"><value>Export finished: {0} files written.</value></data>
@@ -376,14 +394,14 @@
   <data name="Export_Status_Failed" xml:space="preserve"><value>Export failed; no files were written.</value></data>
   <data name="Export_Error_Failed" xml:space="preserve"><value>The export could not be completed.</value></data>
   <data name="Export_Error_Write" xml:space="preserve"><value>The files could not be written: check access to the folder and the free disk space.</value></data>
-  <data name="Export_Error_SourcesNotReady" xml:space="preserve"><value>A source changed while the export was starting. Try again.</value></data>
+  <data name="Export_Error_SourcesNotReady" xml:space="preserve"><value>A photo changed while the export was starting. Try again.</value></data>
   <data name="Export_Error_Blocked" xml:space="preserve"><value>The export is blocked; see the reasons.</value></data>
   <data name="Export_Result_File" xml:space="preserve"><value>{0}: {1:N0} × {2:N0} px, {3}</value></data>
   <data name="Dialog_ExportFolder_Title" xml:space="preserve"><value>Folder for exported files</value></data>
   <data name="Dialog_CacheFolder_Title" xml:space="preserve"><value>Cache folder</value></data>
   <data name="Export_Window_Title" xml:space="preserve"><value>Export</value></data>
   <data name="Export_Tip" xml:space="preserve"><value>Export the weave to image files</value></data>
-  <data name="Export_NoSources" xml:space="preserve"><value>Export: add sources first</value></data>
+  <data name="Export_NoSources" xml:space="preserve"><value>Export: add photos first</value></data>
   <data name="Export_Targets" xml:space="preserve"><value>Files</value></data>
   <data name="Export_Column_Size" xml:space="preserve"><value>Size</value></data>
   <data name="Export_Column_Format" xml:space="preserve"><value>Format</value></data>
@@ -430,4 +448,13 @@ Replace them?</value></data>
   <data name="Crash_NoChanges" xml:space="preserve"><value>There were no unsaved changes.</value></data>
   <data name="Crash_RecoveryFailed" xml:space="preserve"><value>The recovery file could not be written; unsaved changes may be lost.</value></data>
   <data name="Crash_Log" xml:space="preserve"><value>Error details: {0}</value></data>
+  <data name="Start_Title" xml:space="preserve"><value>Add 2–4 photos to create a weave</value></data>
+  <data name="Start_AddPhotos" xml:space="preserve"><value>Add photos…</value></data>
+  <data name="Start_OpenProject" xml:space="preserve"><value>Open project…</value></data>
+  <data name="Start_Step1" xml:space="preserve"><value>1. Add photos or drag them onto this window.</value></data>
+  <data name="Start_Step2" xml:space="preserve"><value>2. Set the angle, width and pattern of the strip sets.</value></data>
+  <data name="Start_Step3" xml:space="preserve"><value>3. Frame each photo, then export the weave.</value></data>
+  <data name="Start_SecondPhotoHint" xml:space="preserve"><value>Add a second photo to weave</value></data>
+  <data name="Drop_Ignored_Title" xml:space="preserve"><value>Some files were skipped</value></data>
+  <data name="Drop_Ignored" xml:space="preserve"><value>These files cannot be opened: {0}. Drop photos (JPEG, PNG, WebP, TIFF) or one .pweave project.</value></data>
 </root>

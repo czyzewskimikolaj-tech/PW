@@ -527,7 +527,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     {
         if (LogFrames)
             Console.Error.WriteLine(FormattableString.Invariant(
-                $"canvas frame: {(info.Gpu ? "gpu" : "raster")} scale {info.RenderScale:0.##} motion {info.InMotion} {info.FrameMilliseconds:0.0} ms pending {info.PendingCells} deferred {info.DeferredCells} {info.Error}"));
+                $"canvas frame: {(info.Gpu ? "gpu" : "raster")} scale {info.RenderScale:0.##} motion {info.InMotion} {info.FrameMilliseconds:0.0} ms pending {info.PendingCells} deferred {info.DeferredCells} newprog {info.NewProgramCells} {info.Error}"));
         ViewModel.PendingCells = info.PendingCells;
         ViewModel.RenderScale = info.RenderScale;
         ViewModel.LastFrameMilliseconds = info.FrameMilliseconds;

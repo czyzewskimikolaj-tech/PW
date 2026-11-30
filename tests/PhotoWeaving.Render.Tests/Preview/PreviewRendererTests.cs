@@ -229,6 +229,120 @@ public class PreviewRendererTests(ITestOutputHelper output)
         Assert.Throws<ArgumentOutOfRangeException>(() => new PreviewRenderer(options: new PreviewOptions { MotionNewCellsPerFrame = -1 }));
     }
 
+    /// <summary>
+    /// Without new programs in motion a piece whose program was never drawn comes from the reference while moving, its
+    /// cell gets the shader at rest (the same image as the default), and programs drawn once are used in motion.
+    /// </summary>
+    [Fact]
+    public void New_programs_wait_for_rest_when_not_allowed_in_motion()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var moving = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false });
+        moving.SetScene(scene.Project, scene.Sources);
+        moving.InMotion = true;
+        var first = moving.RenderFrame(view, 0.7);
+        Assert.Equal(first.VisibleCells, first.ReferenceCells);
+        PreviewKit.WaitIdle(moving);
+        Assert.Equal(0, moving.RenderFrame(view, 0.7).PendingCells);
+
+        moving.InMotion = false;
+        var rest = moving.RenderFrame(view, 0.7);
+        Assert.Equal(0, rest.ReferenceCells);
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(scene.Project, scene.Sources);
+        var expected = PreviewKit.Settled(fresh, view, 0.7);
+        Assert.Equal(Pixels(fresh, expected), Pixels(moving, rest));
+
+        moving.InMotion = true;
+        var project = ProjectEdits.MoveSourceBy(scene.Project, scene.Project.Sources[0].Id, new RelPoint(1e-7, 0));
+        Assert.Equal(PreviewChange.SourceTransform, moving.SetScene(project, scene.Sources));
+        var known = moving.RenderFrame(view, 0.7);
+        Assert.Equal(0, known.ReferenceCells);
+        moving.InMotion = false;
+
+        using var allowed = new PreviewRenderer();
+        allowed.SetScene(scene.Project, scene.Sources);
+        allowed.InMotion = true;
+        Assert.Equal(0, allowed.RenderFrame(view, 0.7).ReferenceCells);
+        allowed.InMotion = false;
+    }
+
+    /// <summary>
+    /// With new programs only after a complete frame, a piece whose program was never drawn comes from the reference at
+    /// rest too; only a render at rest after a complete one of the same view draws one new program per render, and the
+    /// last of them shows the same image as the default.
+    /// </summary>
+    [Fact]
+    public void New_programs_at_rest_wait_for_a_complete_frame()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var preview = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false, NewProgramsAfterCompleteFrame = true });
+        preview.SetScene(scene.Project, scene.Sources);
+        var first = preview.RenderFrame(view);
+        Assert.True(first.PendingCells > 0);
+        Assert.Equal(first.VisibleCells, first.NewProgramCells);
+        PreviewKit.WaitIdle(preview);
+        var complete = preview.RenderFrame(view);
+        Assert.Equal(0, complete.PendingCells);
+        Assert.Equal(first.NewProgramCells, complete.NewProgramCells);
+
+        preview.InMotion = true;
+        Assert.Equal(first.NewProgramCells, preview.RenderFrame(view).NewProgramCells);
+        preview.InMotion = false;
+        Assert.Equal(first.NewProgramCells, preview.RenderFrame(view).NewProgramCells);
+        Assert.True(preview.RenderFrame(view, 0.5).NewProgramCells > 0);
+        PreviewKit.WaitIdle(preview);
+        var frame = preview.RenderFrame(view);
+        Assert.Equal(0, frame.PendingCells);
+        Assert.Equal(first.NewProgramCells, frame.NewProgramCells);
+
+        for (var i = 0; i < 1000 && frame.NewProgramCells > 0; i++)
+        {
+            var next = preview.RenderFrame(view);
+            Assert.Equal(0, next.PendingCells);
+            Assert.InRange(next.NewProgramCells, 0, frame.NewProgramCells - 1);
+            Assert.Equal(next.NewProgramCells, next.ReferenceCells);
+            frame = next;
+        }
+        Assert.Equal(0, frame.ReferenceCells);
+
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(scene.Project, scene.Sources);
+        var expected = PreviewKit.Settled(fresh, view);
+        Assert.Equal(Pixels(fresh, expected), Pixels(preview, frame));
+    }
+
+    /// <summary>
+    /// A program counts as drawn by its SkSL: when the shared compiled-effect cache is emptied and the same scene
+    /// comes back, its recompiled effects are not new programs.
+    /// </summary>
+    [Fact]
+    public void Drawn_programs_stay_known_after_the_effect_cache_is_emptied()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var other = ShaderScenes.Scene("OverrideCycle");
+        var view = PreviewKit.View("fit");
+        using var preview = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false, NewProgramsAfterCompleteFrame = true });
+        preview.SetScene(scene.Project, scene.Sources);
+        var frame = preview.RenderFrame(view);
+        for (var i = 0; i < 1000 && (frame.NewProgramCells > 0 || frame.PendingCells > 0); i++)
+        {
+            PreviewKit.WaitIdle(preview);
+            frame = preview.RenderFrame(view);
+        }
+        Assert.Equal(0, frame.NewProgramCells);
+
+        preview.SetScene(other.Project, other.Sources);
+        preview.RenderFrame(view);
+        var effects = (System.Collections.IDictionary)typeof(PhotoWeaving.Render.Shader.WeaveShader)
+            .GetField("Effects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        effects.Clear();
+        preview.SetScene(scene.Project, scene.Sources);
+        Assert.Equal(0, preview.RenderFrame(view).NewProgramCells);
+    }
+
     private static byte[] Pixels(PreviewRenderer preview, PreviewFrame frame)
     {
         var image = new byte[frame.Width * frame.Height * 4];

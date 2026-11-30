@@ -69,6 +69,25 @@ public sealed record PreviewOptions
     public int MotionNewCellsPerFrame { get; init; } = 1;
 
     /// <summary>
+    /// Whether a render while <see cref="PreviewRenderer.InMotion"/> may draw a piece whose shader program the renderer
+    /// has not drawn before. A GPU driver compiles each new program on its first draw, blocking the render thread for up
+    /// to seconds (3.4–4.2 s for one program on an Intel HD 520 with D3D11), and a dragged source crop gives the cells
+    /// its edge crosses new variants. False: in motion such a piece is computed by the reference renderer in the
+    /// background, and its cell is built again with the shader at rest.
+    /// </summary>
+    public bool NewProgramsInMotion { get; init; } = true;
+
+    /// <summary>
+    /// Whether a render at rest draws a piece whose shader program is new only in a frame that shows nothing new. True:
+    /// at rest such a piece is also computed by the reference renderer in the background
+    /// (<see cref="PreviewFrame.NewProgramCells"/>), and once a render at rest has shown the frame complete (no
+    /// placeholder), the next render at rest of the same scene draws the cells waiting for one of these programs with
+    /// the shader, so the driver's compile delays a frame whose image matches the one already on screen; one new
+    /// program per render, so motion can resume between compiles. False: a render at rest draws new programs at once.
+    /// </summary>
+    public bool NewProgramsAfterCompleteFrame { get; init; }
+
+    /// <summary>
     /// Longest SkSL program a piece may be drawn with; a longer piece is computed by the reference renderer in the
     /// background, like a piece over Skia's own limit. Null: Skia's limit only (raster surfaces). A GPU driver compiles
     /// each new program on its first draw, blocking the render thread, and the compile time grows steeply with length.
@@ -114,6 +133,7 @@ public sealed class PreviewRenderer : IDisposable
     private readonly Dictionary<SourceId, PreviewSourceTexture> _textures = new();
     private readonly List<PreviewFrameState> _frames = new();
     private readonly BezierBakePool _bakePool = new();
+    private readonly HashSet<UInt128> _programs = new();
     private readonly PreviewReferenceJobs _jobs;
     private readonly SKPaint _paint = new() { BlendMode = SKBlendMode.Src };
     private readonly SKPaint _clear = new() { BlendMode = SKBlendMode.Clear };
@@ -139,6 +159,8 @@ public sealed class PreviewRenderer : IDisposable
     private SKImageInfo _backInfo;
     private FrameMap _backMap;
     private bool _lastHadReference;
+    /// <summary>The last render was at rest, complete and had pieces waiting for a new program: its view and scale.</summary>
+    private (PreviewView View, double Scale)? _completeWithNewPrograms;
     /// <summary>The canvas changed: the previous image no longer maps to it and must not feed placeholders.</summary>
     private bool _dropPrevious;
     private long _stamp;
@@ -307,13 +329,15 @@ public sealed class PreviewRenderer : IDisposable
         target.Clear(SKColors.Transparent);
         target.Restore();
 
-        int visible = 0, pending = 0, reference = 0, failed = 0, deferred = 0;
+        int visible = 0, pending = 0, reference = 0, failed = 0, deferred = 0, newPrograms = 0;
+        var compile = !InMotion && !sceneChanged && _completeWithNewPrograms == (view, renderScale);
         var budget = InMotion && !sceneChanged && _options.MotionNewCellsPerFrame > 0 ? _options.MotionNewCellsPerFrame : int.MaxValue;
         IReadOnlyList<SourceId> below = [];
         if (content.Width > 0 && content.Height > 0)
         {
             var state = FrameState(project, frame);
             state.LastUsed = stamp;
+            state.NewProgramAllowance = compile ? 1 : 0;
             below = state.SourcesBelowFrameResolution;
             var s = _options.CellSize;
             for (var cy = content.Y / s * s; cy < content.Y + content.Height; cy += s)
@@ -327,7 +351,7 @@ public sealed class PreviewRenderer : IDisposable
                             Math.Min(s, frame.WidthPx - cx), Math.Min(s, frame.HeightPx - cy)), previous, map);
                         continue;
                     }
-                    var cell = state.CellAt(cx, cy, stamp);
+                    var cell = state.CellAt(cx, cy, stamp, InMotion);
                     foreach (var piece in cell.Pieces)
                     {
                         var r = piece.Rect;
@@ -339,6 +363,7 @@ public sealed class PreviewRenderer : IDisposable
                             continue;
                         }
                         reference++;
+                        if (piece.NewProgram is not null) newPrograms++;
                         target.SetMatrix(SKMatrix.Identity);
                         var image = state.ReferenceImage(r, stamp, out var request, out var broken);
                         if (image is not null)
@@ -355,10 +380,13 @@ public sealed class PreviewRenderer : IDisposable
                 }
             _paint.Shader = null;
             target.ResetMatrix();
+            state.NewProgramAllowance = 0;
             state.Trim(stamp);
         }
 
         _surfaceMap = map;
+        _completeWithNewPrograms = _options.NewProgramsAfterCompleteFrame && !InMotion && pending == 0 && deferred == 0 && newPrograms > 0
+            ? (view, renderScale) : null;
         _lastHadReference = reference > 0 || deferred > 0 || InMotion;
         if (!_lastHadReference && _back is not null)
         {
@@ -368,7 +396,7 @@ public sealed class PreviewRenderer : IDisposable
         }
         var destination = SKRect.Create((float)(view.PanX + x0 / k), (float)(view.PanY + y0 / k), (float)(width / k), (float)(height / k));
         return new PreviewFrame(frame, k, x0, y0, width, height, content, destination, visible, pending, reference, below,
-            clock.Elapsed.TotalMilliseconds, failed, deferred);
+            clock.Elapsed.TotalMilliseconds, failed, deferred, newPrograms);
     }
 
     /// <summary>
@@ -459,7 +487,7 @@ public sealed class PreviewRenderer : IDisposable
             Retire(oldest);
         }
         var state = new PreviewFrameState(project, _sources, frame, _orderTexture!,
-            _textures, _options, _bakePool);
+            _textures, _options, _bakePool, _programs);
         _frames.Add(state);
         _frameStates++;
         return state;

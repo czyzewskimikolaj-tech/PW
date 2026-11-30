@@ -86,12 +86,15 @@ public sealed record Project
 
         var setIds = StripSets.Select(s => s.Id).ToHashSet();
         if (setIds.Count != StripSets.Count) errors.Add("Duplicate strip set ids.");
+        if (StripSets.Select(s => s.Number).Distinct().Count() != StripSets.Count) errors.Add("Duplicate strip set numbers.");
         foreach (var set in StripSets)
         {
             if (set.Id.IsBezierStrips || set.Id.Value >= Ids.NextStripSet) errors.Add($"{set.Id}: id outside allocator range.");
             if (!set.Width.IsFinite || set.Width.Value <= 0) errors.Add($"{set.Id}: invalid width.");
             if (!set.Gap.Width.IsFinite || set.Gap.Width.Value < 0) errors.Add($"{set.Id}: invalid gap.");
             if (set.SourceIds.Any(id => !sourceIds.Contains(id))) errors.Add($"{set.Id}: unknown source.");
+            if (set.Number < 1) errors.Add($"{set.Id}: number below 1.");
+            if (!StripSet.IsValidName(set.Name)) errors.Add($"{set.Id}: invalid name.");
             if (set.Geometry is null || !set.Geometry.IsValid) errors.Add($"{set.Id}: invalid geometry.");
             else if (set.Width.IsFinite && set.Width.Value > 0 && set.Gap.Width.IsFinite && set.Gap.Width.Value >= 0
                 && !StripLimits.Fits(set, Canvas))

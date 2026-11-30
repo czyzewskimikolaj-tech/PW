@@ -5,7 +5,8 @@
         x:Class="PhotoWeaving.App.Views.MainWindow"
         Title="{l:Tr App_Title}"
         Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
-        Background="{DynamicResource Pw.Brush.Window}">
+        Background="{DynamicResource Pw.Brush.Window}"
+        DragDrop.AllowDrop="True">
   <!-- Shell layout. Panel and canvas content goes into the
        named ContentControl slots: LeftPanelSlot, RightPanelSlot, CanvasSlot. -->
   <DockPanel x:Name="RootPanel">
@@ -56,17 +57,26 @@
           <StackPanel Orientation="Horizontal" Spacing="2">
             <ToggleButton x:Name="SelectToolButton" Classes="tool" IsChecked="True" Click="OnSelectToolClick"
                           ToolTip.Tip="{l:Tr Tool_Select_Tip}" AutomationProperties.Name="{l:Tr Tool_Select}">
-              <PathIcon Data="{StaticResource Pw.Icon.Select}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Select}" />
+                <TextBlock Text="{l:Tr Tool_Select_Label}" />
+              </StackPanel>
             </ToggleButton>
             <ToggleButton x:Name="CurveToolButton" Classes="tool" IsEnabled="False" Click="OnCurveToolClick"
                           ToolTip.Tip="{l:Tr Tool_Curve_Unavailable}" ToolTip.ShowOnDisabled="True"
                           AutomationProperties.Name="{l:Tr Tool_Curve}">
-              <PathIcon Data="{StaticResource Pw.Icon.Curve}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Curve}" />
+                <TextBlock Text="{l:Tr Tool_Curve_Label}" />
+              </StackPanel>
             </ToggleButton>
             <ToggleButton x:Name="BrushToolButton" Classes="tool" IsEnabled="False" Click="OnBrushToolClick"
                           ToolTip.Tip="{l:Tr Tool_Brush_Unavailable}" ToolTip.ShowOnDisabled="True"
                           AutomationProperties.Name="{l:Tr Tool_Brush}">
-              <PathIcon Data="{StaticResource Pw.Icon.Brush}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Brush}" />
+                <TextBlock Text="{l:Tr Tool_Brush_Label}" />
+              </StackPanel>
             </ToggleButton>
           </StackPanel>
         </Border>
@@ -146,13 +156,39 @@
       </DockPanel>
     </Border>
 
-    <!-- Canvas: fills the rest. -->
+    <!-- Canvas: fills the rest. Over it: the start card while the project has no photos and the hint to add
+         a second one. -->
     <Border x:Name="CanvasArea" Classes="canvasHost">
-      <ContentControl x:Name="CanvasSlot"
-                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-        <!-- Empty until the project view model feeds the canvas. -->
-        <cv:PreviewCanvas x:Name="PreviewCanvas" />
-      </ContentControl>
+      <Panel>
+        <ContentControl x:Name="CanvasSlot"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <!-- Empty until the project view model feeds the canvas. -->
+          <cv:PreviewCanvas x:Name="PreviewCanvas" />
+        </ContentControl>
+        <Border x:Name="StartCard" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                MaxWidth="420" Margin="16" Padding="24,20"
+                Background="{DynamicResource Pw.Brush.Panel}" BorderBrush="{DynamicResource Pw.Brush.Divider}"
+                BorderThickness="1" CornerRadius="{DynamicResource Pw.Radius.Overlay}">
+          <StackPanel Spacing="12">
+            <TextBlock x:Name="StartTitle" Classes="title" Text="{l:Tr Start_Title}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="StartAddPhotosButton" Classes="accent" Content="{l:Tr Start_AddPhotos}" />
+              <Button x:Name="StartOpenProjectButton" Content="{l:Tr Start_OpenProject}" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step1}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step2}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step3}" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="SecondPhotoHint" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="16" Padding="12,6"
+                Background="{DynamicResource Pw.Brush.Panel}" BorderBrush="{DynamicResource Pw.Brush.Divider}"
+                BorderThickness="1" CornerRadius="{DynamicResource Pw.Radius.Overlay}">
+          <TextBlock x:Name="SecondPhotoHintText" Text="{l:Tr Start_SecondPhotoHint}" TextWrapping="Wrap" />
+        </Border>
+      </Panel>
     </Border>
   </DockPanel>
 </Window>

@@ -272,11 +272,11 @@
     <Setter Property="Height" Value="{DynamicResource Pw.Size.Icon}" />
   </Style>
 
-  <!-- Tool switches (Select / Curve / Brush): square, quiet until hovered or checked. -->
+  <!-- Tool switches (Crop / Curve / Weave): icon and name with the shortcut, quiet until hovered or checked. -->
   <Style Selector="ToggleButton.tool, RadioButton.tool">
-    <Setter Property="Width" Value="{DynamicResource Pw.Size.ToolButton}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Pw.Size.ToolButton}" />
     <Setter Property="Height" Value="{DynamicResource Pw.Size.ToolButton}" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="8,0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="Transparent" />
@@ -322,7 +322,7 @@
   <Style Selector="Button.accent">
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
-  <Style Selector="Button > StackPanel.iconText">
+  <Style Selector="Button > StackPanel.iconText, ToggleButton > StackPanel.iconText">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="6" />
   </Style>

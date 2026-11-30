@@ -59,7 +59,7 @@
     <value>_Ponów</value>
   </data>
   <data name="View_LeftPanel" xml:space="preserve">
-    <value>Panel ź_ródeł i zestawów</value>
+    <value>Panel _zdjęć i zestawów</value>
   </data>
   <data name="View_RightPanel" xml:space="preserve">
     <value>Panel _parametrów</value>
@@ -68,19 +68,22 @@
     <value>_Ukryj lub pokaż panele</value>
   </data>
   <data name="Tool_Select" xml:space="preserve">
-    <value>Wybierz</value>
+    <value>Kadruj</value>
   </data>
   <data name="Tool_Curve" xml:space="preserve">
     <value>Krzywa</value>
   </data>
+  <data name="Tool_Select_Label" xml:space="preserve"><value>Kadruj (V)</value></data>
+  <data name="Tool_Curve_Label" xml:space="preserve"><value>Krzywa (P)</value></data>
+  <data name="Tool_Brush_Label" xml:space="preserve"><value>Przeplot (B)</value></data>
   <data name="Tool_Curve_Unavailable" xml:space="preserve">
-    <value>Krzywa (P): najpierw zaznacz zestaw typu prowadnica Béziera albo pojedyncze paski Béziera</value>
+    <value>Krzywa (P): najpierw zaznacz zestaw typu „Wzdłuż krzywej” albo wstążki</value>
   </data>
   <data name="Tool_Brush" xml:space="preserve">
-    <value>Pędzel</value>
+    <value>Przeplot</value>
   </data>
   <data name="Tool_Brush_Unavailable" xml:space="preserve">
-    <value>Pędzel (góra/dół): potrzebne dwa zestawy pasków albo zestaw i paski Béziera</value>
+    <value>Przeplot (góra/dół): potrzebne dwa zestawy pasków albo zestaw i wstążki</value>
   </data>
   <data name="Export_Button" xml:space="preserve">
     <value>Eksport</value>
@@ -89,13 +92,13 @@
     <value>Eksport: jeszcze niedostępny</value>
   </data>
   <data name="Panel_Left_Title" xml:space="preserve">
-    <value>Źródła i zestawy</value>
+    <value>Zdjęcia i zestawy</value>
   </data>
   <data name="Panel_Right_Title" xml:space="preserve">
     <value>Parametry</value>
   </data>
   <data name="Panel_Left_Toggle" xml:space="preserve">
-    <value>Pokaż lub ukryj panel źródeł i zestawów</value>
+    <value>Pokaż lub ukryj panel zdjęć i zestawów</value>
   </data>
   <data name="Panel_Right_Toggle" xml:space="preserve">
     <value>Pokaż lub ukryj panel parametrów</value>
@@ -115,23 +118,23 @@
   <data name="Status_NoValue" xml:space="preserve">
     <value>–</value>
   </data>
-  <!-- VM1: project document, sources panel, dialogs -->
+  <!-- Project document, sources panel, dialogs -->
   <data name="Window_TitleFormat" xml:space="preserve"><value>{0}{1} — {2}</value></data>
   <data name="Project_Untitled" xml:space="preserve"><value>Bez tytułu</value></data>
-  <data name="Sources_Title" xml:space="preserve"><value>Źródła</value></data>
+  <data name="Sources_Title" xml:space="preserve"><value>Zdjęcia</value></data>
   <data name="Sources_Count" xml:space="preserve"><value>{0}/{1}</value></data>
-  <data name="Sources_Add" xml:space="preserve"><value>Dodaj…</value></data>
-  <data name="Sources_Add_Tip" xml:space="preserve"><value>Importuj obrazy JPEG, PNG, WebP lub TIFF (najwyżej 4 źródła)</value></data>
+  <data name="Sources_Add" xml:space="preserve"><value>Dodaj zdjęcia…</value></data>
+  <data name="Sources_Add_Tip" xml:space="preserve"><value>Importuj obrazy JPEG, PNG, WebP lub TIFF (najwyżej 4 zdjęcia)</value></data>
   <data name="Sources_Remove" xml:space="preserve"><value>Usuń</value></data>
-  <data name="Sources_Empty" xml:space="preserve"><value>Brak źródeł. Dodaj 1–4 obrazy.</value></data>
-  <data name="Sources_LimitReached" xml:space="preserve"><value>Projekt ma 4 źródła, czyli najwięcej. Usuń jedno, aby dodać inne.</value></data>
-  <data name="Sources_LimitSkipped" xml:space="preserve"><value>Projekt może mieć najwyżej {0} źródła; pominięte pliki: {1}.</value></data>
+  <data name="Sources_Empty" xml:space="preserve"><value>Brak zdjęć. Dodaj 1–4 zdjęcia.</value></data>
+  <data name="Sources_LimitReached" xml:space="preserve"><value>Projekt ma 4 zdjęcia, czyli najwięcej. Usuń jedno, aby dodać inne.</value></data>
+  <data name="Sources_LimitSkipped" xml:space="preserve"><value>Projekt może mieć najwyżej {0} zdjęcia; pominięte pliki: {1}.</value></data>
   <data name="Source_State_Checking" xml:space="preserve"><value>Sprawdzanie pliku…</value></data>
-  <data name="Source_State_Loading" xml:space="preserve"><value>Wczytywanie proxy…</value></data>
-  <data name="Source_State_Proxy" xml:space="preserve"><value>Proxy, piramida w kolejce</value></data>
-  <data name="Source_State_Building" xml:space="preserve"><value>Proxy, piramida {0:P0}</value></data>
+  <data name="Source_State_Loading" xml:space="preserve"><value>Wczytywanie podglądu…</value></data>
+  <data name="Source_State_Proxy" xml:space="preserve"><value>Podgląd gotowy · w kolejce</value></data>
+  <data name="Source_State_Building" xml:space="preserve"><value>Podgląd gotowy · pełna jakość: {0:P0}</value></data>
   <data name="Source_State_Ready" xml:space="preserve"><value>Pełna rozdzielczość</value></data>
-  <data name="Source_State_ProxyOnly" xml:space="preserve"><value>Tylko proxy</value></data>
+  <data name="Source_State_ProxyOnly" xml:space="preserve"><value>Tylko podgląd (ograniczony eksport)</value></data>
   <data name="Source_State_Failed" xml:space="preserve"><value>Błąd odczytu</value></data>
   <data name="Source_State_Missing" xml:space="preserve"><value>Brak pliku</value></data>
   <data name="Source_Detail_Missing" xml:space="preserve"><value>Pliku nie ma w zapisanym miejscu. Wskaż go, aby kontynuować.</value></data>
@@ -164,8 +167,8 @@
   <data name="Export_Error_WriteFile" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: sprawdź dostęp do folderu i wolne miejsce na dysku.</value></data>
   <data name="Export_Error_WriteDenied" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: brak dostępu do pliku lub folderu albo plik jest otwarty w innym programie.</value></data>
   <data name="Export_Error_DiskFull" xml:space="preserve"><value>Nie udało się zapisać pliku {0}: brak miejsca na dysku.</value></data>
-  <data name="Export_Error_SourceRead" xml:space="preserve"><value>Nie udało się odczytać źródła {0}: {1}.</value></data>
-  <data name="Export_Error_SourceData" xml:space="preserve"><value>Nie udało się odczytać źródła albo jego danych w pamięci podręcznej.</value></data>
+  <data name="Export_Error_SourceRead" xml:space="preserve"><value>Nie udało się odczytać zdjęcia {0}: {1}.</value></data>
+  <data name="Export_Error_SourceData" xml:space="preserve"><value>Nie udało się odczytać zdjęcia albo jego danych w pamięci podręcznej.</value></data>
   <data name="ProjectFile_Error_WriteFailed" xml:space="preserve"><value>nie można zapisać pliku</value></data>
   <data name="ProjectFile_Error_TargetIsSource" xml:space="preserve"><value>to zdjęcie źródłowe projektu, którego aplikacja nigdy nie nadpisuje. Wybierz inną nazwę.</value></data>
   <data name="Status_CacheUsage" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -185,7 +188,7 @@
   <data name="Dialog_Later" xml:space="preserve"><value>Później</value></data>
   <data name="Dialog_Open_Title" xml:space="preserve"><value>Otwórz projekt</value></data>
   <data name="Dialog_SaveAs_Title" xml:space="preserve"><value>Zapisz projekt jako</value></data>
-  <data name="Dialog_Import_Title" xml:space="preserve"><value>Dodaj źródła</value></data>
+  <data name="Dialog_Import_Title" xml:space="preserve"><value>Dodaj zdjęcia</value></data>
   <data name="Dialog_Relink_Title" xml:space="preserve"><value>Wskaż „{0}”</value></data>
   <data name="FileType_Project" xml:space="preserve"><value>Projekt PhotoWeaving</value></data>
   <data name="FileType_Images" xml:space="preserve"><value>Obrazy (JPEG, PNG, WebP, TIFF)</value></data>
@@ -196,7 +199,7 @@
     <value>{0} × {1} px</value>
   </data>
   <data name="Canvas_PendingFormat" xml:space="preserve">
-    <value>Liczenie fragmentów: {0}</value>
+    <value>Wyostrzanie podglądu… ({0})</value>
   </data>
   <data name="Canvas_FitView" xml:space="preserve">
     <value>Dopasuj widok</value>
@@ -220,29 +223,39 @@
   <data name="Sets_Remove" xml:space="preserve"><value>Usuń</value></data>
   <data name="Sets_MoveUp" xml:space="preserve"><value>Wyżej na liście (rozstrzyga remisy w kolejności splotu)</value></data>
   <data name="Sets_MoveDown" xml:space="preserve"><value>Niżej na liście</value></data>
-  <data name="Sets_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} zestawy pasków. Pojedyncze paski Béziera się nie liczą.</value></data>
+  <data name="Sets_Rename" xml:space="preserve"><value>Nazwa zestawu</value></data>
+  <data name="Sets_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} zestawy pasków. Wstążki się nie liczą.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Zestaw {0}</value></data>
   <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}°</value></data>
-  <data name="Sets_BezierTitle" xml:space="preserve"><value>Paski Béziera</value></data>
+  <data name="Sets_BezierTitle" xml:space="preserve"><value>Wstążki</value></data>
   <data name="Sets_BezierDetail" xml:space="preserve"><value>Paski: {0}</value></data>
   <data name="SetKind_Straight" xml:space="preserve"><value>Proste</value></data>
   <data name="SetKind_Sine" xml:space="preserve"><value>Sinusoidalne</value></data>
-  <data name="SetKind_Guide" xml:space="preserve"><value>Prowadnica Béziera</value></data>
+  <data name="SetKind_Guide" xml:space="preserve"><value>Wzdłuż krzywej</value></data>
   <data name="Set_Kind" xml:space="preserve"><value>Typ</value></data>
   <data name="Set_GuideHint" xml:space="preserve"><value>Krzywą prowadnicy edytujesz na płótnie narzędziem Krzywa (P): przeciągaj węzły i uchwyty, dwuklik na krzywej dodaje węzeł.</value></data>
   <data name="Set_Angle" xml:space="preserve"><value>Kąt</value></data>
   <data name="Set_Width" xml:space="preserve"><value>Szerokość</value></data>
-  <data name="Set_Offset" xml:space="preserve"><value>Przes. fazy</value></data>
+  <data name="Set_Offset" xml:space="preserve"><value>Przesunięcie</value></data>
   <data name="Set_Amplitude" xml:space="preserve"><value>Amplituda</value></data>
   <data name="Set_Frequency" xml:space="preserve"><value>Częstotliwość</value></data>
   <data name="Set_Phase" xml:space="preserve"><value>Faza</value></data>
-  <data name="Set_GapSection" xml:space="preserve"><value>Szczelina</value></data>
   <data name="Set_GapEnabled" xml:space="preserve"><value>Szczelina między paskami</value></data>
   <data name="Set_GapWidth" xml:space="preserve"><value>Odstęp</value></data>
-  <data name="Set_SourcesSection" xml:space="preserve"><value>Źródła, kolejno na paskach</value></data>
-  <data name="Set_NoSources" xml:space="preserve"><value>Bez źródła paski są przezroczyste.</value></data>
+  <data name="Set_Photo" xml:space="preserve"><value>Zdjęcie</value></data>
+  <data name="Set_PhotoName" xml:space="preserve"><value>Zdjęcie na paskach</value></data>
+  <data name="Set_PhotoNone" xml:space="preserve"><value>Brak zdjęcia</value></data>
+  <data name="Set_PhotoSeveral" xml:space="preserve"><value>Kilka na przemian ({0})</value></data>
+  <data name="Set_MultiPhotos" xml:space="preserve"><value>Wiele zdjęć na przemian…</value></data>
+  <data name="Set_GapBackground" xml:space="preserve"><value>Tło</value></data>
+  <data name="Set_GapBackgroundName" xml:space="preserve"><value>Zmień tło…</value></data>
+  <data name="Set_GapBackgroundHint" xml:space="preserve"><value>Zmień tło na zakładce „Płótno i cień”. Tło jest wspólne dla całego projektu: szczeliny i odkryte płótno.</value></data>
+  <data name="Set_ShadowEnabled" xml:space="preserve"><value>Cień między paskami</value></data>
+  <data name="Set_ShadowSettings" xml:space="preserve"><value>Parametry…</value></data>
+  <data name="Set_ShadowSettingsName" xml:space="preserve"><value>Parametry cienia…</value></data>
+  <data name="Set_NoSources" xml:space="preserve"><value>Bez zdjęcia paski są przezroczyste.</value></data>
   <data name="Set_SourceEntry" xml:space="preserve"><value>{0}. {1}</value></data>
-  <data name="Set_SourceToAdd" xml:space="preserve"><value>Źródło do dodania</value></data>
+  <data name="Set_SourceToAdd" xml:space="preserve"><value>Zdjęcie do dodania</value></data>
   <data name="Set_AddSource" xml:space="preserve"><value>Dodaj</value></data>
   <data name="Set_SourceUp" xml:space="preserve"><value>Wcześniej w cyklu</value></data>
   <data name="Set_SourceDown" xml:space="preserve"><value>Później w cyklu</value></data>
@@ -256,11 +269,11 @@
   <data name="Set_Error_StripLimit" xml:space="preserve"><value>Odrzucono: na tym płótnie liczba pasków przekroczyłaby {1} ({0}).</value></data>
   <data name="Set_Error_TableError" xml:space="preserve"><value>Odrzucono: na tym płótnie fala ({0}) przekroczyłaby dokładność {1} px. Zmniejsz amplitudę albo częstotliwość.</value></data>
   <data name="Set_Error_TableErrorGuide" xml:space="preserve"><value>Odrzucono: na tym płótnie prowadnica ({0}) przekroczyłaby dokładność {1} px. Zmniejsz liczbę ostrych narożników.</value></data>
-  <data name="Pattern_Plain1x1" xml:space="preserve"><value>Płótno 1x1</value></data>
+  <data name="Pattern_Plain1x1" xml:space="preserve"><value>Szachownica 1×1</value></data>
   <data name="Pattern_Twill2x1" xml:space="preserve"><value>Skośny 2x1</value></data>
   <data name="Pattern_Twill2x2" xml:space="preserve"><value>Skośny 2x2</value></data>
-  <data name="Pattern_Basket2x2" xml:space="preserve"><value>Panama 2x2</value></data>
-  <data name="Pattern_Satin5" xml:space="preserve"><value>Atłas 5</value></data>
+  <data name="Pattern_Basket2x2" xml:space="preserve"><value>Koszykowy 2×2</value></data>
+  <data name="Pattern_Satin5" xml:space="preserve"><value>Atłasowy 5</value></data>
   <data name="Background_Color" xml:space="preserve"><value>Kolor tła</value></data>
   <data name="Background_Transparent" xml:space="preserve"><value>Przezroczystość</value></data>
   <data name="Background_ColorValue" xml:space="preserve"><value>Kolor</value></data>
@@ -271,13 +284,16 @@
   <data name="Bezier_Remove" xml:space="preserve"><value>Usuń</value></data>
   <data name="Bezier_MoveUp" xml:space="preserve"><value>Wyżej w stosie</value></data>
   <data name="Bezier_MoveDown" xml:space="preserve"><value>Niżej w stosie</value></data>
-  <data name="Bezier_Empty" xml:space="preserve"><value>Brak pojedynczych pasków Béziera.</value></data>
-  <data name="Bezier_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} pojedyncze paski Béziera.</value></data>
+  <data name="Bezier_Empty" xml:space="preserve"><value>Brak wstążek.</value></data>
+  <data name="Bezier_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} wstążki.</value></data>
   <data name="Bezier_ItemTitle" xml:space="preserve"><value>Pasek {0}</value></data>
-  <data name="Bezier_Source" xml:space="preserve"><value>Źródło</value></data>
+  <data name="Bezier_Source" xml:space="preserve"><value>Zdjęcie</value></data>
   <data name="Bezier_NoSource" xml:space="preserve"><value>brak (przezroczysty)</value></data>
-  <data name="Inspector_ShowCanvas" xml:space="preserve"><value>Ustawienia płótna</value></data>
   <data name="Inspector_LengthUnit" xml:space="preserve"><value>Jednostka długości</value></data>
+  <data name="Inspector_ElementTab" xml:space="preserve"><value>Wybrany element</value></data>
+  <data name="Inspector_ElementTabHint" xml:space="preserve"><value>Zaznacz zdjęcie albo zestaw po lewej.</value></data>
+  <data name="Inspector_CanvasTab" xml:space="preserve"><value>Płótno i cień</value></data>
+  <data name="Inspector_ShadowOn" xml:space="preserve"><value>Cień włączony</value></data>
   <data name="Canvas_Title" xml:space="preserve"><value>Płótno</value></data>
   <data name="Canvas_Summary" xml:space="preserve"><value>{0} × {1} px, {2:0.0} Mpx</value></data>
   <data name="Canvas_Unit" xml:space="preserve"><value>Jednostka</value></data>
@@ -286,8 +302,8 @@
   <data name="Canvas_Dpi" xml:space="preserve"><value>DPI</value></data>
   <data name="Canvas_Limits" xml:space="preserve"><value>Limit: {0} Mpx i {1:N0} px na bok.</value></data>
   <data name="Canvas_UpscaleWarning" xml:space="preserve"><value>{0} jest powiększone do {1:0}% (ponad 100%).</value></data>
-  <data name="Canvas_BaseSource" xml:space="preserve"><value>Wymiary ze źródła</value></data>
-  <data name="Canvas_UseSourceSize" xml:space="preserve"><value>Użyj wymiarów źródła</value></data>
+  <data name="Canvas_BaseSource" xml:space="preserve"><value>Wymiary ze zdjęcia</value></data>
+  <data name="Canvas_UseSourceSize" xml:space="preserve"><value>Użyj wymiarów zdjęcia</value></data>
   <data name="Canvas_Background" xml:space="preserve"><value>Tło projektu</value></data>
   <data name="Shadow_Title" xml:space="preserve"><value>Cień</value></data>
   <data name="Shadow_Enabled" xml:space="preserve"><value>Rzucaj cień</value></data>
@@ -297,8 +313,10 @@
   <data name="Shadow_OffsetY" xml:space="preserve"><value>Przesun. Y</value></data>
   <data name="Shadow_ClampHeader" xml:space="preserve"><value>Ograniczone rozmiarem pasków:</value></data>
   <data name="Shadow_ClampItem" xml:space="preserve"><value>{0}: działa {1}%</value></data>
-  <data name="Shadow_ClampHint" xml:space="preserve"><value>Rozmycie + przesunięcie to najwyżej połowa podziałki zestawu albo połowa szerokości paska Béziera.</value></data>
+  <data name="Shadow_ClampHint" xml:space="preserve"><value>Rozmycie + przesunięcie to najwyżej połowa podziałki zestawu albo połowa szerokości wstążki.</value></data>
   <data name="Shadow_ClampWarning" xml:space="preserve"><value>Cień ograniczony rozmiarem pasków</value></data>
+  <data name="Shadow_ClampSummary" xml:space="preserve"><value>Cień ograniczony rozmiarem pasków: {0}.</value></data>
+  <data name="Shadow_ClampSummaryItem" xml:space="preserve"><value>{0} ({1}%)</value></data>
   <data name="Shadow_Error_Blur" xml:space="preserve"><value>Rozmycie nie może być ujemne.</value></data>
   <data name="Shadow_Error_Opacity" xml:space="preserve"><value>Krycie musi mieć od 0 do 100%.</value></data>
   <data name="Canvas_Error_Rejected" xml:space="preserve"><value>Odrzucono płótno {0}: {1}</value></data>
@@ -310,24 +328,24 @@
   <data name="Canvas_Error_Dpi" xml:space="preserve"><value>DPI musi być liczbą dodatnią.</value></data>
   <data name="Canvas_Error_StripLimit" xml:space="preserve"><value>Odrzucono płótno: {0} miałby ponad {1} pasków. Najpierw poszerz jego paski.</value></data>
   <data name="Canvas_Error_TableError" xml:space="preserve"><value>Odrzucono płótno: na nim fala ({0}) przekroczyłaby dokładność {1} px.</value></data>
-  <data name="SourceInspector_Hint" xml:space="preserve"><value>X, Y: środek źródła względem środka płótna. Skala 100% = jeden piksel źródła na piksel płótna.</value></data>
+  <data name="SourceInspector_Hint" xml:space="preserve"><value>X, Y: środek zdjęcia względem środka płótna. Skala 100% = jeden piksel zdjęcia na piksel płótna.</value></data>
   <data name="SourceInspector_X" xml:space="preserve"><value>X</value></data>
   <data name="SourceInspector_Y" xml:space="preserve"><value>Y</value></data>
   <data name="SourceInspector_Scale" xml:space="preserve"><value>Skala</value></data>
   <data name="SourceInspector_Rotation" xml:space="preserve"><value>Obrót</value></data>
-  <data name="SourceInspector_Upscaled" xml:space="preserve"><value>Źródło powiększone ponad 100%.</value></data>
+  <data name="SourceInspector_Upscaled" xml:space="preserve"><value>Zdjęcie powiększone ponad 100%.</value></data>
   <data name="SourceInspector_Fill" xml:space="preserve"><value>Wypełnij kadr</value></data>
-  <data name="SourceInspector_Fill_Tip" xml:space="preserve"><value>Wyśrodkuj źródło i dobierz skalę tak, by pokryło całe płótno; obrót zostaje.</value></data>
-  <data name="SourceInspector_Fit" xml:space="preserve"><value>Dopasuj</value></data>
-  <data name="SourceInspector_Fit_Tip" xml:space="preserve"><value>Wyśrodkuj źródło i dobierz skalę tak, by zmieściło się całe w płótnie; obrót zostaje.</value></data>
+  <data name="SourceInspector_Fill_Tip" xml:space="preserve"><value>Wyśrodkuj zdjęcie i dobierz skalę tak, by pokryło całe płótno; obrót zostaje.</value></data>
+  <data name="SourceInspector_Fit" xml:space="preserve"><value>Zmieść w płótnie</value></data>
+  <data name="SourceInspector_Fit_Tip" xml:space="preserve"><value>Wyśrodkuj zdjęcie i dobierz skalę tak, by zmieściło się całe w płótnie; obrót zostaje.</value></data>
   <data name="SourceInspector_Reset" xml:space="preserve"><value>Wyzeruj</value></data>
   <data name="SourceInspector_Reset_Tip" xml:space="preserve"><value>Położenie po imporcie: bez obrotu, na środku, pokrywa płótno.</value></data>
   <data name="SourceInspector_Error_Invalid" xml:space="preserve"><value>Skala musi być większa od 0, a wszystkie wartości skończone.</value></data>
-  <data name="Tool_Select_Tip" xml:space="preserve"><value>Wybierz (V). Zaznaczone źródło: przeciągnij, by przesunąć; narożnik: skala; uchwyt nad źródłem albo Ctrl + przeciąganie: obrót (Shift: co 15°); Ctrl + kółko: skala wokół kursora; Esc: anuluj.</value></data>
+  <data name="Tool_Select_Tip" xml:space="preserve"><value>Kadruj (V). Zaznaczone zdjęcie: przeciągnij, by przesunąć; narożnik: skala; uchwyt nad źródłem albo Ctrl + przeciąganie: obrót (Shift: co 15°); Ctrl + kółko: skala wokół kursora; Esc: anuluj.</value></data>
   <data name="Tool_Curve_Tip" xml:space="preserve"><value>Krzywa (P). Przeciągnij węzeł albo uchwyt; dwuklik na krzywej dodaje węzeł; kliknij węzeł i naciśnij Delete, by go usunąć; Esc anuluje przeciąganie.</value></data>
   <data name="Curve_Blocked_TurnsBack" xml:space="preserve"><value>Prowadnica nie może zawrócić względem kierunku zestawu; punkt zatrzymuje się w ostatnim dozwolonym miejscu.</value></data>
   <data name="Curve_Error_MinNodes" xml:space="preserve"><value>Krzywa musi mieć co najmniej 2 węzły.</value></data>
-  <data name="Tool_Brush_Tip" xml:space="preserve"><value>Pędzel (B). Kliknięcie w skrzyżowanie je odwraca; przeciągnięcie maluje „góra” albo „dół” (X przełącza) dla zaznaczonego zestawu albo zestawu, od którego zaczyna się pociągnięcie.</value></data>
+  <data name="Tool_Brush_Tip" xml:space="preserve"><value>Przeplot (B). Kliknięcie w skrzyżowanie je odwraca; przeciągnięcie maluje „góra” albo „dół” (X przełącza) dla zaznaczonego zestawu albo zestawu, od którego zaczyna się pociągnięcie.</value></data>
   <data name="Brush_Title" xml:space="preserve"><value>Pędzel: góra/dół</value></data>
   <data name="Brush_Mode" xml:space="preserve"><value>Tryb (X)</value></data>
   <data name="Brush_Up" xml:space="preserve"><value>Góra</value></data>
@@ -336,7 +354,7 @@
   <data name="Overrides_Count" xml:space="preserve"><value>Poprawki: {0}</value></data>
   <data name="Overrides_Clear" xml:space="preserve"><value>Wyczyść</value></data>
   <data name="Brush_NoCrossing" xml:space="preserve"><value>Tu nie ma skrzyżowania dwóch widocznych pasków.</value></data>
-  <data name="Brush_BezierOrder" xml:space="preserve"><value>Paski Béziera układają się między sobą według listy.</value></data>
+  <data name="Brush_BezierOrder" xml:space="preserve"><value>Wstążki układają się między sobą według listy.</value></data>
   <data name="Brush_NoSet" xml:space="preserve"><value>Zaznacz zestaw albo zacznij pociągnięcie na pasku.</value></data>
   <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Krzywa (P). Klikaj, by stawiać węzły nowego paska (przeciągnięcie wyciąga uchwyty); Enter albo dwuklik kończy, Esc anuluje. Kliknięcie w krzywą zaznacza jej pasek; kliknięcie za zaznaczonym węzłem końcowym przedłuża pasek.</value></data>
   <data name="Export_Format_Jpeg" xml:space="preserve"><value>JPEG</value></data>
@@ -360,14 +378,14 @@
   <data name="Export_Block_InvalidLongSide" xml:space="preserve"><value>Dłuższy bok musi mieć od 1 do {0:N0} px.</value></data>
   <data name="Export_Block_InvalidQuality" xml:space="preserve"><value>Jakość musi wynosić od 1 do 100.</value></data>
   <data name="Export_Block_InsufficientDiskSpace" xml:space="preserve"><value>Za mało miejsca na dysku: eksport potrzebuje {0}, wolne jest {1}.</value></data>
-  <data name="Export_Block_SourceWithoutProxy" xml:space="preserve"><value>Źródło {0} nie ma jeszcze podglądu (wczytuje się albo nie da się go odczytać).</value></data>
+  <data name="Export_Block_SourceWithoutProxy" xml:space="preserve"><value>Zdjęcie {0} nie ma jeszcze podglądu (wczytuje się albo nie da się go odczytać).</value></data>
   <data name="Export_Block_FullResolutionUnavailable" xml:space="preserve"><value>Pełna rozdzielczość jest niedostępna. {0} Wersje do {1:N0} px na dłuższym boku można wyeksportować teraz z podglądów; zmiana folderu cache może odblokować pełną rozdzielczość.</value></data>
   <data name="Export_Block_NoFolder" xml:space="preserve"><value>Wybierz folder na pliki.</value></data>
   <data name="Export_Block_InvalidName" xml:space="preserve"><value>Nazwa pliku jest pusta albo zawiera niedozwolony znak (\ / : * ? " &lt; &gt; |).</value></data>
   <data name="Export_Reason_CacheLimit" xml:space="preserve"><value>Limit cache jest za mały (brakuje {0}).</value></data>
   <data name="Export_Reason_DiskSpace" xml:space="preserve"><value>Na dysku cache jest za mało miejsca (brakuje {0}).</value></data>
   <data name="Export_Reason_CacheUnavailable" xml:space="preserve"><value>Folderu cache nie da się użyć.</value></data>
-  <data name="Export_Reason_PyramidsPending" xml:space="preserve"><value>Kopie źródeł w pełnej rozdzielczości są jeszcze przygotowywane.</value></data>
+  <data name="Export_Reason_PyramidsPending" xml:space="preserve"><value>Kopie zdjęć w pełnej rozdzielczości są jeszcze przygotowywane.</value></data>
   <data name="Export_Overwrite_Warning" xml:space="preserve"><value>Te pliki już istnieją i zostaną zastąpione: {0}</value></data>
   <data name="Export_Status_Running" xml:space="preserve"><value>Eksport… {0:P0}</value></data>
   <data name="Export_Status_Done" xml:space="preserve"><value>Eksport zakończony, zapisane pliki: {0}.</value></data>
@@ -375,14 +393,14 @@
   <data name="Export_Status_Failed" xml:space="preserve"><value>Eksport się nie udał; nie zapisano żadnego pliku.</value></data>
   <data name="Export_Error_Failed" xml:space="preserve"><value>Nie udało się dokończyć eksportu.</value></data>
   <data name="Export_Error_Write" xml:space="preserve"><value>Nie udało się zapisać plików: sprawdź dostęp do folderu i wolne miejsce na dysku.</value></data>
-  <data name="Export_Error_SourcesNotReady" xml:space="preserve"><value>Źródło zmieniło się w chwili startu eksportu. Spróbuj ponownie.</value></data>
+  <data name="Export_Error_SourcesNotReady" xml:space="preserve"><value>Zdjęcie zmieniło się w chwili startu eksportu. Spróbuj ponownie.</value></data>
   <data name="Export_Error_Blocked" xml:space="preserve"><value>Eksport jest zablokowany; zobacz powody.</value></data>
   <data name="Export_Result_File" xml:space="preserve"><value>{0}: {1:N0} × {2:N0} px, {3}</value></data>
   <data name="Dialog_ExportFolder_Title" xml:space="preserve"><value>Folder na wyeksportowane pliki</value></data>
   <data name="Dialog_CacheFolder_Title" xml:space="preserve"><value>Folder cache</value></data>
   <data name="Export_Window_Title" xml:space="preserve"><value>Eksport</value></data>
   <data name="Export_Tip" xml:space="preserve"><value>Eksportuj splot do plików obrazów</value></data>
-  <data name="Export_NoSources" xml:space="preserve"><value>Eksport: najpierw dodaj źródła</value></data>
+  <data name="Export_NoSources" xml:space="preserve"><value>Eksport: najpierw dodaj zdjęcia</value></data>
   <data name="Export_Targets" xml:space="preserve"><value>Pliki</value></data>
   <data name="Export_Column_Size" xml:space="preserve"><value>Rozmiar</value></data>
   <data name="Export_Column_Format" xml:space="preserve"><value>Format</value></data>
@@ -429,4 +447,13 @@ Zastąpić je?</value></data>
   <data name="Crash_NoChanges" xml:space="preserve"><value>Nie było niezapisanych zmian.</value></data>
   <data name="Crash_RecoveryFailed" xml:space="preserve"><value>Nie udało się zapisać pliku odzyskiwania; niezapisane zmiany mogą zostać utracone.</value></data>
   <data name="Crash_Log" xml:space="preserve"><value>Szczegóły błędu: {0}</value></data>
+  <data name="Start_Title" xml:space="preserve"><value>Dodaj 2–4 zdjęcia, aby utworzyć splot</value></data>
+  <data name="Start_AddPhotos" xml:space="preserve"><value>Dodaj zdjęcia…</value></data>
+  <data name="Start_OpenProject" xml:space="preserve"><value>Otwórz projekt…</value></data>
+  <data name="Start_Step1" xml:space="preserve"><value>1. Dodaj zdjęcia albo przeciągnij je na to okno.</value></data>
+  <data name="Start_Step2" xml:space="preserve"><value>2. Ustaw kąt, szerokość i wzór pasków w zestawach.</value></data>
+  <data name="Start_Step3" xml:space="preserve"><value>3. Wykadruj zdjęcia i wyeksportuj splot.</value></data>
+  <data name="Start_SecondPhotoHint" xml:space="preserve"><value>Dodaj drugie zdjęcie, aby przepleść</value></data>
+  <data name="Drop_Ignored_Title" xml:space="preserve"><value>Pominięto część plików</value></data>
+  <data name="Drop_Ignored" xml:space="preserve"><value>Tych plików nie można otworzyć: {0}. Upuść zdjęcia (JPEG, PNG, WebP, TIFF) albo jeden projekt .pweave.</value></data>
 </root>

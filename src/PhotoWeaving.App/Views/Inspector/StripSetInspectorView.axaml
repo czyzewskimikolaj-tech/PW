@@ -4,10 +4,63 @@
              xmlns:vm="using:PhotoWeaving.App.ViewModels"
              x:Class="PhotoWeaving.App.Views.Inspector.StripSetInspectorView"
              x:DataType="vm:StripSetInspectorViewModel">
-  <!-- Parameters of a regular set. -->
-  <StackPanel x:Name="SetInspectorRoot" Spacing="4">
-    <TextBlock Classes="section" Text="{Binding Title}" />
-    <Grid ColumnDefinitions="Auto,*">
+  <!-- Parameters of a regular set: what is woven and how first (photo or alternating photos, geometry, weave with other
+       sets), then the optional gap and shadow. -->
+  <StackPanel x:Name="SetInspectorRoot" Spacing="4" Grid.IsSharedSizeScope="True">
+    <TextBlock Classes="section" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+    <!-- The two choice rows share a label column sized to their labels: a fixed column would trim the longest kind name. -->
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" SharedSizeGroup="SetChoiceLabel" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Classes="label" Text="{l:Tr Set_Photo}" ToolTip.Tip="{l:Tr Set_PhotoName}" />
+      <ComboBox x:Name="SetPhotoBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSources}"
+                SelectedItem="{Binding SinglePhoto}" PlaceholderText="{Binding SinglePhotoPlaceholder}"
+                AutomationProperties.Name="{l:Tr Set_PhotoName}" />
+    </Grid>
+    <!-- Several photos alternating on the strips (cycle order: strip 0 gets the first). -->
+    <ToggleButton x:Name="MultiPhotoToggle" IsChecked="{Binding IsMultiExpanded}" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Left" AutomationProperties.Name="{l:Tr Set_MultiPhotos}">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <PathIcon Width="12" Height="12" Data="{StaticResource Pw.Icon.ChevronRight}" IsVisible="{Binding !IsMultiExpanded}" />
+        <PathIcon Width="12" Height="12" Data="{StaticResource Pw.Icon.ChevronDown}" IsVisible="{Binding IsMultiExpanded}" />
+        <TextBlock Text="{l:Tr Set_MultiPhotos}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </ToggleButton>
+    <StackPanel x:Name="MultiPhotoEditor" Spacing="4" IsVisible="{Binding IsMultiExpanded}">
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Set_NoSources}" IsVisible="{Binding HasNoSources}" />
+      <ListBox x:Name="SetSourceList" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" MaxHeight="116"
+               IsVisible="{Binding !HasNoSources}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SetSourceEntry">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid ColumnDefinitions="*,Auto">
+        <ComboBox x:Name="SourceToAddBox" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSources}"
+                  SelectedItem="{Binding SourceToAdd}" AutomationProperties.Name="{l:Tr Set_SourceToAdd}" />
+        <Button x:Name="AddSetSourceButton" Grid.Column="1" Margin="4,0,0,0" Content="{l:Tr Set_AddSource}"
+                Command="{Binding AddSourceCommand}" />
+      </Grid>
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button Classes="icon" Command="{Binding MoveSourceUpCommand}" ToolTip.Tip="{l:Tr Set_SourceUp}"
+                AutomationProperties.Name="{l:Tr Set_SourceUp}">
+          <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" RenderTransform="rotate(180deg)" />
+        </Button>
+        <Button Classes="icon" Command="{Binding MoveSourceDownCommand}" ToolTip.Tip="{l:Tr Set_SourceDown}"
+                AutomationProperties.Name="{l:Tr Set_SourceDown}">
+          <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
+        </Button>
+        <Button Content="{l:Tr Set_RemoveSource}" Command="{Binding RemoveSourceCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" SharedSizeGroup="SetChoiceLabel" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
       <TextBlock Classes="label" Text="{l:Tr Set_Kind}" />
       <ComboBox x:Name="KindBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Kinds}"
                 SelectedItem="{Binding SelectedKind}" AutomationProperties.Name="{l:Tr Set_Kind}" />
@@ -20,40 +73,7 @@
     <ContentControl x:Name="FrequencyField" Content="{Binding Frequency}" IsVisible="{Binding IsSine}" />
     <ContentControl x:Name="PhaseField" Content="{Binding Phase}" IsVisible="{Binding IsSine}" />
 
-    <TextBlock Classes="section" Text="{l:Tr Set_GapSection}" />
-    <CheckBox x:Name="GapEnabledBox" Content="{l:Tr Set_GapEnabled}" IsChecked="{Binding GapEnabled}" />
-    <ContentControl x:Name="GapWidthField" Content="{Binding GapWidth}" />
-    <ContentControl Content="{Binding Background}" />
-
-    <TextBlock Classes="section" Text="{l:Tr Set_SourcesSection}" />
-    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Set_NoSources}" IsVisible="{Binding HasNoSources}" />
-    <ListBox x:Name="SetSourceList" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" MaxHeight="116"
-             IsVisible="{Binding !HasNoSources}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:SetSourceEntry">
-          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
-    <Grid ColumnDefinitions="*,Auto">
-      <ComboBox x:Name="SourceToAddBox" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSources}"
-                SelectedItem="{Binding SourceToAdd}" AutomationProperties.Name="{l:Tr Set_SourceToAdd}" />
-      <Button x:Name="AddSetSourceButton" Grid.Column="1" Margin="4,0,0,0" Content="{l:Tr Set_AddSource}"
-              Command="{Binding AddSourceCommand}" />
-    </Grid>
-    <StackPanel Orientation="Horizontal" Spacing="4">
-      <Button Classes="icon" Command="{Binding MoveSourceUpCommand}" ToolTip.Tip="{l:Tr Set_SourceUp}"
-              AutomationProperties.Name="{l:Tr Set_SourceUp}">
-        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" RenderTransform="rotate(180deg)" />
-      </Button>
-      <Button Classes="icon" Command="{Binding MoveSourceDownCommand}" ToolTip.Tip="{l:Tr Set_SourceDown}"
-              AutomationProperties.Name="{l:Tr Set_SourceDown}">
-        <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
-      </Button>
-      <Button Content="{l:Tr Set_RemoveSource}" Command="{Binding RemoveSourceCommand}" />
-    </StackPanel>
-
-    <TextBlock Classes="section" Text="{l:Tr Set_PatternsSection}" IsVisible="{Binding HasPairs}" />
+    <TextBlock Classes="section" Text="{l:Tr Set_PatternsSection}" IsVisible="{Binding HasPairs}" Margin="0,8,0,2" />
     <ItemsControl x:Name="PairList" ItemsSource="{Binding Pairs}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
@@ -61,5 +81,32 @@
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
     </ItemsControl>
+
+    <!-- Gap and shadow: details only while switched on. The background and the shadow are shared by the whole project. -->
+    <CheckBox x:Name="GapEnabledBox" Content="{l:Tr Set_GapEnabled}" IsChecked="{Binding GapEnabled}" Margin="0,8,0,0" />
+    <StackPanel x:Name="GapDetails" Spacing="4" IsVisible="{Binding GapEnabled}">
+      <ContentControl x:Name="GapWidthField" Content="{Binding GapWidth}" />
+      <!-- The background is the project one: the row opens it on the canvas tab. -->
+      <Grid x:Name="GapBackgroundRow" ColumnDefinitions="92,*">
+        <TextBlock Classes="label" Text="{l:Tr Set_GapBackground}" />
+        <Button x:Name="GapBackgroundButton" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                Padding="6,0" Command="{Binding ShowBackgroundSettingsCommand}" ToolTip.Tip="{l:Tr Set_GapBackgroundHint}"
+                AutomationProperties.Name="{l:Tr Set_GapBackgroundName}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="16" Height="16" Margin="0,0,6,0" CornerRadius="3" Background="{Binding Background.Swatch}"
+                    BorderBrush="{DynamicResource Pw.Brush.BorderStrong}" BorderThickness="1" IsVisible="{Binding Background.IsColor}" />
+            <TextBlock x:Name="GapBackgroundText" Grid.Column="1" Text="{Binding Background.Summary}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <PathIcon Grid.Column="2" Width="10" Height="10" Margin="4,0,0,0" Data="{StaticResource Pw.Icon.ChevronRight}" />
+          </Grid>
+        </Button>
+      </Grid>
+    </StackPanel>
+    <Grid ColumnDefinitions="*,Auto">
+      <CheckBox x:Name="SetShadowBox" Content="{l:Tr Set_ShadowEnabled}" IsChecked="{Binding Shadow.IsEnabled}" />
+      <Button x:Name="ShadowSettingsButton" Grid.Column="1" Margin="4,0,0,0" Padding="8,0" Content="{l:Tr Set_ShadowSettings}"
+              Command="{Binding ShowShadowSettingsCommand}" IsVisible="{Binding Shadow.IsEnabled}"
+              ToolTip.Tip="{l:Tr Set_ShadowSettingsName}" AutomationProperties.Name="{l:Tr Set_ShadowSettingsName}" />
+    </Grid>
   </StackPanel>
 </UserControl>

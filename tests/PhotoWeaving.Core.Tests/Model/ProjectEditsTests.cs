@@ -172,4 +172,148 @@ public class ProjectEditsTests
         Assert.Equal(before.X * 2, after.X, 9);
         Assert.Equal(before.Y * 2, after.Y, 9);
     }
+
+    [Fact]
+    public void A_new_set_takes_the_smallest_free_number_and_keeps_it_through_reorder_and_removal()
+    {
+        var p = ModelGen.InitialProject();
+        p = ProjectEdits.AddStripSet(p, out var a);
+        p = ProjectEdits.AddStripSet(p, out var b);
+        p = ProjectEdits.AddStripSet(p, out var c);
+        Assert.Equal([1, 2, 3], p.StripSets.Select(s => s.Number));
+
+        p = p with { StripSets = p.StripSets.RemoveAt(0).Insert(2, p.GetStripSet(a)) };
+        Assert.Equal([2, 3, 1], p.StripSets.Select(s => s.Number));
+
+        p = ProjectEdits.RemoveStripSet(p, b);
+        Assert.Equal([3, 1], p.StripSets.Select(s => s.Number));
+        p = ProjectEdits.AddStripSet(p, out var d);
+        Assert.Equal(2, p.GetStripSet(d).Number);
+        Assert.Equal(1, p.GetStripSet(a).Number);
+        Assert.Equal(3, p.GetStripSet(c).Number);
+        Assert.Empty(p.Validate());
+    }
+
+    [Fact]
+    public void Rename_sets_a_valid_name_and_null_restores_the_default()
+    {
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        Assert.Null(p.GetStripSet(a).Name);
+        p = ProjectEdits.RenameStripSet(p, a, "Tło ż");
+        Assert.Equal("Tło ż", p.GetStripSet(a).Name);
+        Assert.Equal(1, p.GetStripSet(a).Number);
+        Assert.Empty(p.Validate());
+        Assert.Null(ProjectEdits.RenameStripSet(p, a, null).GetStripSet(a).Name);
+        foreach (var bad in new[] { "", " ", " x", "x ", new string('x', StripSet.MaxNameLength + 1) })
+            Assert.Throws<ArgumentException>(() => ProjectEdits.RenameStripSet(p, a, bad));
+    }
+
+    [Fact]
+    public void Validate_rejects_duplicate_and_non_positive_set_numbers()
+    {
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        p = ProjectEdits.AddStripSet(p, out var b);
+        var dup = p with { StripSets = p.StripSets.SetItem(1, p.GetStripSet(b) with { Number = 1 }) };
+        Assert.Contains("Duplicate strip set numbers.", dup.Validate());
+        var zero = p with { StripSets = p.StripSets.SetItem(0, p.GetStripSet(a) with { Number = 0 }) };
+        Assert.Contains(zero.Validate(), e => e.Contains("number below 1"));
+    }
+
+    [Fact]
+    public void Validate_reports_invalid_geometry_once_without_a_strip_count_error()
+    {
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        var bad = p with { StripSets = p.StripSets.SetItem(0, p.GetStripSet(a) with { Geometry = new StraightGeometry(double.NaN, new RelLength(0)) }) };
+        var errors = bad.Validate();
+        Assert.Equal([$"{a}: invalid geometry."], errors);
+
+        var badAndNamed = bad with { StripSets = bad.StripSets.SetItem(0, bad.GetStripSet(a) with { Name = "x " }) };
+        Assert.Equal([$"{a}: invalid name.", $"{a}: invalid geometry."], badAndNamed.Validate());
+    }
+
+    [Fact]
+    public void Validate_rejects_untrimmed_too_long_and_malformed_names()
+    {
+        var p = ProjectEdits.AddStripSet(ModelGen.InitialProject(), out var a);
+        Assert.True(StripSet.IsValidName(new string('x', StripSet.MaxNameLength)));
+        Assert.True(StripSet.IsValidName(new string('x', StripSet.MaxNameLength - 2) + "\U0001F600"));
+        var loneHigh = new string('x', StripSet.MaxNameLength - 1) + "\uD83D";
+        foreach (var bad in new[] { "x ", " x", "", new string('x', StripSet.MaxNameLength + 1), loneHigh, "a\uDE00b" })
+        {
+            Assert.False(StripSet.IsValidName(bad));
+            var named = p with { StripSets = p.StripSets.SetItem(0, p.GetStripSet(a) with { Name = bad }) };
+            Assert.Equal([$"{a}: invalid name."], named.Validate());
+        }
+    }
+
+    private static Project WithSources(int count, out SourceId[] ids)
+    {
+        var p = ModelGen.InitialProject();
+        ids = new SourceId[count];
+        for (var i = 0; i < count; i++)
+            p = ProjectEdits.AddSource(p, 100, 100, new SourceFileRef($"/{i}.jpg"), out ids[i]);
+        return p;
+    }
+
+    [Fact]
+    public void New_sets_take_the_sources_in_turn()
+    {
+        var p = WithSources(3, out var ids);
+        for (var i = 0; i < 4; i++)
+            p = ProjectEdits.AddStripSet(p, out _);
+        Assert.Equal([ids[0], ids[1], ids[2], ids[0]], p.StripSets.Select(s => Assert.Single(s.SourceIds)));
+    }
+
+    [Fact]
+    public void Two_imported_photos_get_a_straight_weave_at_0_and_90_degrees()
+    {
+        var p = WithSources(2, out var ids);
+        var woven = ProjectEdits.WeaveImported(p, ids);
+        Assert.Equal(2, woven.StripSets.Count);
+        Assert.Equal([0.0, 90.0], woven.StripSets.Select(s => Assert.IsType<StraightGeometry>(s.Geometry).AngleDeg));
+        Assert.Equal([ids[0], ids[1]], woven.StripSets.Select(s => Assert.Single(s.SourceIds)));
+        Assert.Empty(woven.PairPatterns);
+        Assert.Empty(woven.Validate());
+    }
+
+    [Fact]
+    public void A_second_photo_added_later_also_starts_the_weave()
+    {
+        var p = WithSources(2, out var ids);
+        var woven = ProjectEdits.WeaveImported(p, [ids[1]]);
+        Assert.Equal([ids[0], ids[1]], woven.StripSets.Select(s => Assert.Single(s.SourceIds)));
+    }
+
+    [Fact]
+    public void One_photo_or_existing_strips_get_no_starting_sets()
+    {
+        var one = WithSources(1, out var single);
+        Assert.Same(one, ProjectEdits.WeaveImported(one, single));
+
+        var p = WithSources(2, out var ids);
+        p = ProjectEdits.AddBezierStrip(p, new RelLength(0.01), ids[0], out _);
+        Assert.Same(p, ProjectEdits.WeaveImported(p, ids));
+
+        var q = WithSources(2, out ids);
+        q = ProjectEdits.AddStripSet(q, out _);
+        Assert.Same(q, ProjectEdits.WeaveImported(q, ids));
+    }
+
+    [Fact]
+    public void Sets_without_sources_get_the_imported_photos_in_turn()
+    {
+        var p = ModelGen.InitialProject();
+        p = ProjectEdits.AddStripSet(p, out var s1);
+        p = ProjectEdits.AddStripSet(p, out var s2);
+        p = ProjectEdits.AddStripSet(p, out var s3);
+        p = ProjectEdits.AddSource(p, 100, 100, new SourceFileRef("/a.jpg"), out var a);
+        p = ProjectEdits.SetStripSetSources(p, s2, [a]);
+        p = ProjectEdits.AddSource(p, 100, 100, new SourceFileRef("/b.jpg"), out var b);
+        p = ProjectEdits.AddSource(p, 100, 100, new SourceFileRef("/c.jpg"), out var c);
+        var woven = ProjectEdits.WeaveImported(p, [b, c]);
+        Assert.Equal([b], woven.GetStripSet(s1).SourceIds);
+        Assert.Equal([a], woven.GetStripSet(s2).SourceIds);
+        Assert.Equal([c], woven.GetStripSet(s3).SourceIds);
+        Assert.Equal(3, woven.StripSets.Count);
+    }
 }

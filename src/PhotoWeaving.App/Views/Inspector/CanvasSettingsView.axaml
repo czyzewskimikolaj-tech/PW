@@ -21,7 +21,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextError}" />
     </Style>
   </UserControl.Styles>
-  <!-- Canvas settings, shown without a selection. -->
+  <!-- Tab "Canvas & shadow": canvas size, base source, background and the project shadow. -->
   <StackPanel x:Name="CanvasSettingsRoot" Spacing="4">
     <TextBlock Classes="section" Text="{l:Tr Canvas_Title}" />
     <TextBlock x:Name="CanvasSummary" Classes="caption" Text="{Binding Summary}" TextWrapping="Wrap" />
@@ -59,7 +59,7 @@
             IsVisible="{Binding HasSources}" />
 
     <TextBlock Classes="section" Text="{l:Tr Canvas_Background}" />
-    <ContentControl Content="{Binding Background}" />
+    <ContentControl x:Name="BackgroundRoot" Content="{Binding Background}" />
 
     <!-- Project shadow; values are kept while it is off. -->
     <TextBlock Classes="section" Text="{l:Tr Shadow_Title}" />
@@ -89,6 +89,8 @@
           <PathIcon Data="{StaticResource Pw.Icon.Warning}" />
         </Border>
       </Panel>
+      <TextBlock x:Name="ShadowClampText" Classes="caption error" TextWrapping="Wrap" Text="{Binding ClampSummary}"
+                 IsVisible="{Binding HasClamp}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

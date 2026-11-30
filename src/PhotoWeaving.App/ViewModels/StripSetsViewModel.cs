@@ -90,6 +90,40 @@ public sealed class StripSetsViewModel : ObservableObject
         OnPropertyChanged(nameof(LimitText));
     }
 
+    /// <summary>Starts editing the name of a regular set row with its current name.</summary>
+    public void BeginRename(StripSetItemViewModel item)
+    {
+        if (item.IsBezierGroup || !Items.Contains(item)) return;
+        foreach (var other in Items) other.IsEditing = false;
+        item.EditText = _editor.SetTitle(item.Id);
+        item.IsEditing = true;
+    }
+
+    /// <summary>
+    /// Applies the edited name as one undo step. An empty name or the default "Set N" (in the current language)
+    /// returns the set to its default name, which follows the language; an unchanged name does nothing.
+    /// </summary>
+    public void CommitRename(StripSetItemViewModel item)
+    {
+        if (!item.IsEditing) return;
+        item.IsEditing = false;
+        if (_editor.Project.StripSets.FirstOrDefault(s => s.Id == item.Id) is not { } set) return;
+        var text = Truncate(item.EditText.Trim(), StripSet.MaxNameLength).TrimEnd();
+        string? name = text.Length == 0 || text == PanelEditor.DefaultSetTitle(set.Number) ? null : text;
+        if (name == set.Name || !StripSet.IsValidName(name)) return;
+        _editor.Apply(p => ProjectEdits.RenameStripSet(p, item.Id, name));
+    }
+
+    // Cuts at a UTF-16 boundary: a surrogate pair split in half would not encode. The text box limits input by
+    // UTF-16 units too, so the text may already end with the high half of a pair.
+    private static string Truncate(string text, int length)
+    {
+        if (text.Length > length) text = text[..length];
+        return text.Length > 0 && char.IsHighSurrogate(text[^1]) ? text[..^1] : text;
+    }
+
+    public void CancelRename(StripSetItemViewModel item) => item.IsEditing = false;
+
     private void Add()
     {
         if (!CanAdd) return;
@@ -131,6 +165,8 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
 {
     private string _title = "";
     private string _detail = "";
+    private bool _isEditing;
+    private string _editText = "";
 
     public StripSetId Id { get; } = id;
     public bool IsBezierGroup => Id.IsBezierStrips;
@@ -140,6 +176,22 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
         get => _title;
         private set => SetField(ref _title, value);
     }
+
+    /// <summary>True while the row shows the name editor.</summary>
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set => SetField(ref _isEditing, value);
+    }
+
+    /// <summary>Name typed in the row editor.</summary>
+    public string EditText
+    {
+        get => _editText;
+        set => SetField(ref _editText, value ?? "");
+    }
+
+    public int MaxNameLength => StripSet.MaxNameLength;
 
     /// <summary>Type and angle of a set, or the number of single Bézier strips.</summary>
     public string Detail

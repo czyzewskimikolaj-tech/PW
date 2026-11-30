@@ -5,7 +5,27 @@
              xmlns:v="using:PhotoWeaving.App.Views.Inspector"
              x:Class="PhotoWeaving.App.Views.Inspector.InspectorView"
              x:DataType="vm:PanelsViewModel">
-  <!-- Right panel: parameters of the selected source, set or Bézier strips; canvas settings without a selection. -->
+  <!-- Right panel: tab "Selected item" (parameters of the selected source, set or Bézier strips) and tab
+       "Canvas & shadow" (canvas, background, shadow; the only tab without a selection). -->
+  <UserControl.Styles>
+    <Style Selector="RadioButton.segment">
+      <Setter Property="Height" Value="{DynamicResource Pw.Size.Control}" />
+      <Setter Property="Padding" Value="2,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="RadioButton.segment.first">
+      <Setter Property="CornerRadius" Value="3,0,0,3" />
+    </Style>
+    <Style Selector="RadioButton.segment.last">
+      <Setter Property="CornerRadius" Value="0,3,3,0" />
+    </Style>
+    <!-- The length unit box sits on the right of the first title row of the selected item. -->
+    <Style Selector="ContentControl#InspectorContent StackPanel > TextBlock.section:nth-child(1)">
+      <Setter Property="Margin" Value="0,4,72,4" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:ChoiceItem" x:DataType="vm:ChoiceItem">
       <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
@@ -37,12 +57,22 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <DockPanel x:Name="InspectorRoot" Margin="{DynamicResource Pw.Padding.Panel}">
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,4" IsVisible="{Binding !IsCanvasShown}">
-      <Button x:Name="ShowCanvasButton" Content="{l:Tr Inspector_ShowCanvas}" Command="{Binding ShowCanvasCommand}"
-              HorizontalAlignment="Left" />
-      <ComboBox x:Name="LengthUnitBox" Grid.Column="1" MinWidth="64" ItemsSource="{Binding LengthUnits}"
-                SelectedItem="{Binding SelectedLengthUnit}" ToolTip.Tip="{l:Tr Inspector_LengthUnit}"
-                AutomationProperties.Name="{l:Tr Inspector_LengthUnit}" />
+    <Grid x:Name="InspectorTabs" DockPanel.Dock="Top" ColumnDefinitions="*,*" Margin="0,0,0,4">
+      <RadioButton x:Name="ElementTabButton" Classes="segment first" Theme="{StaticResource {x:Type ToggleButton}}"
+                   GroupName="InspectorTab" IsChecked="{Binding IsElementTab}" IsEnabled="{Binding HasSelection}"
+                   ToolTip.Tip="{l:Tr Inspector_ElementTabHint}" ToolTip.ShowOnDisabled="True"
+                   AutomationProperties.Name="{l:Tr Inspector_ElementTab}">
+        <TextBlock Text="{l:Tr Inspector_ElementTab}" TextTrimming="CharacterEllipsis" />
+      </RadioButton>
+      <RadioButton x:Name="CanvasTabButton" Grid.Column="1" Classes="segment last" Theme="{StaticResource {x:Type ToggleButton}}"
+                   GroupName="InspectorTab" IsChecked="{Binding IsCanvasTab}" AutomationProperties.Name="{l:Tr Inspector_CanvasTab}"
+                   ToolTip.Tip="{Binding ShadowOnTip}">
+        <TextBlock Text="{l:Tr Inspector_CanvasTab}" TextTrimming="CharacterEllipsis" />
+      </RadioButton>
+      <!-- Mark in the top right corner of the tab while the project shadow is on. -->
+      <Ellipse x:Name="ShadowOnDot" Grid.Column="1" Width="6" Height="6" Margin="0,4,4,0" HorizontalAlignment="Right"
+               VerticalAlignment="Top" Fill="{DynamicResource Pw.Brush.Accent}" IsHitTestVisible="False"
+               IsVisible="{Binding IsShadowOn}" />
     </Grid>
     <!-- Brush tool: mode, radius, number of overrides and clearing them; only while the Brush is active. -->
     <StackPanel x:Name="BrushSection" DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8" IsVisible="{Binding Overrides.IsShown}">
@@ -73,8 +103,12 @@
     <!-- The scroll bar sits in the panel's right padding instead of over the fields. -->
     <ScrollViewer x:Name="InspectorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                   Margin="0,0,-8,0">
-      <ContentControl x:Name="InspectorContent" Content="{Binding Content}" HorizontalContentAlignment="Stretch"
-                      Margin="0,0,8,8" />
+      <Panel Margin="0,0,8,8">
+        <ContentControl x:Name="InspectorContent" Content="{Binding Content}" HorizontalContentAlignment="Stretch" />
+        <ComboBox x:Name="LengthUnitBox" MinWidth="64" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  ItemsSource="{Binding LengthUnits}" SelectedItem="{Binding SelectedLengthUnit}" IsVisible="{Binding !IsCanvasShown}"
+                  ToolTip.Tip="{l:Tr Inspector_LengthUnit}" AutomationProperties.Name="{l:Tr Inspector_LengthUnit}" />
+      </Panel>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

@@ -56,8 +56,12 @@ public sealed class BackgroundEditorViewModel(PanelEditor editor) : ObservableOb
 
     public IBrush Swatch => new ImmutableSolidColorBrush(Color.FromRgb(Current.Color.R, Current.Color.G, Current.Color.B));
 
+    /// <summary>One-line summary for the gap row of a set: the colour as <c>#RRGGBB</c> or "transparency".</summary>
+    public string Summary => Current.IsTransparent ? Localizer.Instance["Background_Transparent"] : ColorHex;
+
     public void Refresh()
     {
+        OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(IsTransparent));
         OnPropertyChanged(nameof(IsColor));
         OnPropertyChanged(nameof(ColorHex));
@@ -124,6 +128,20 @@ public sealed class ShadowEditorViewModel : ObservableObject
 
     public bool HasClamp => Clamps.Count > 0;
 
+    /// <summary>Short warning shown as text under the shadow fields: the limited casters with their working share.</summary>
+    public string ClampSummary
+    {
+        get
+        {
+            var clamps = Clamps;
+            if (clamps.Count == 0) return "";
+            var items = clamps.Select(c => string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Shadow_ClampSummaryItem"],
+                _editor.SetTitle(c.Set), Math.Floor(c.Factor * 100)));
+            return string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Shadow_ClampSummary"],
+                string.Join(", ", items));
+        }
+    }
+
     /// <summary>
     /// Tooltip of the warning icon at blur and offset: header, one line per limited caster with its title and the working
     /// percentage of blur and offset (rounded down), then the rule. Empty without a clamp.
@@ -159,6 +177,7 @@ public sealed class ShadowEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(Clamps));
         OnPropertyChanged(nameof(HasClamp));
         OnPropertyChanged(nameof(ClampTip));
+        OnPropertyChanged(nameof(ClampSummary));
     }
 
     private bool Edit(Func<ShadowSettings, ShadowSettings> change)

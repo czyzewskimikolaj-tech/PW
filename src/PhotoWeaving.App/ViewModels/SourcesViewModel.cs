@@ -190,6 +190,24 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         var epoch = _epoch;
         var files = await _dialogs.PickSourceFilesAsync();
         if (files.Count == 0 || !IsCurrent(epoch)) return;
+        await ImportFilesAsync(files, epoch);
+    }
+
+    /// <summary>Imports image files dropped on the window, with the same limit and messages as <see cref="ImportCommand"/>.</summary>
+    internal async Task ImportDroppedAsync(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return;
+        if (!CanImport)
+        {
+            await _dialogs.ShowMessageAsync(Localizer.Instance["Sources_Title"], Localizer.Instance["Sources_LimitReached"]);
+            return;
+        }
+        await ImportFilesAsync(files, _epoch);
+    }
+
+    // Adds the files as sources in one undo step; with the first two photos the project gets its starting weave.
+    private async Task ImportFilesAsync(IReadOnlyList<string> files, long epoch)
+    {
         var free = MaxSources - _owner.Current.Sources.Count;
         var chosen = files.Take(Math.Max(0, free)).Select(Path.GetFullPath).ToList();
         var skipped = files.Count - chosen.Count;
@@ -212,16 +230,12 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
                 skipped++;
                 continue;
             }
-            // The first source of an empty project sets the canvas size (base source).
-            if (next.Sources.Count == 0 && Canvas.TryCreate(info!.WidthPx, info.HeightPx, next.Canvas.Dpi).Canvas is { } canvas
-                && ProjectEdits.CanSetCanvas(next, canvas))
-                next = ProjectEdits.SetCanvas(next, canvas);
             next = ProjectEdits.AddSource(next, info!.WidthPx, info.HeightPx, new SourceFileRef(path) { Fingerprint = fingerprint },
                 out var id);
             seeded.Add((id, path, new SourceCheck(id, SourceFileState.Unchanged, fingerprint)));
         }
         foreach (var (id, path, check) in seeded) _checks[id] = (path, check);
-        if (seeded.Count > 0) _owner.ApplyEdit(next);
+        if (seeded.Count > 0) _owner.ApplyEdit(ProjectEdits.WeaveImported(next, seeded.Select(x => x.Id).ToList()));
 
         if (skipped > 0)
             messages.Add(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sources_LimitSkipped"], MaxSources, skipped));

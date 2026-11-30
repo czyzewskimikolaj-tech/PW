@@ -11,7 +11,7 @@ using SkiaSharp;
 
 namespace PhotoWeaving.App.CanvasView;
 
-/// <summary>Colours of the area around the canvas and of the transparency checkerboard (UI0 tokens).</summary>
+/// <summary>Colours of the area around the canvas and of the transparency checkerboard (theme tokens).</summary>
 internal readonly record struct CanvasChrome(Color Surround, Color CheckerLight, Color CheckerDark, double CheckerDip);
 
 /// <summary>What one frame of the canvas draws: the view in device px, render scale, chrome, device px per DIP.</summary>
@@ -20,7 +20,7 @@ internal readonly record struct CanvasDrawRequest(PreviewView? View, double Rend
 
 /// <summary>Result of one frame (raised on the render thread).</summary>
 internal readonly record struct CanvasFrameInfo(double RenderScale, bool InMotion, int PendingCells, double FrameMilliseconds, bool Gpu,
-    string? Error, int DeferredCells = 0);
+    string? Error, int DeferredCells = 0, int NewProgramCells = 0);
 
 /// <summary>
 /// Render-thread side of <see cref="PreviewCanvas"/>: owns the <see cref="PreviewRenderer"/>, created on the first frame
@@ -41,6 +41,7 @@ internal sealed class CanvasRenderHost : IDisposable
     private double _checkerScaling;
     private bool _disposed;
     private volatile int _gpuState; // 0 = no frame yet, 1 = raster, 2 = GPU
+    private bool _compileNext;
 
     /// <summary>Whether the last draw had a GRContext; null before the first draw.</summary>
     public bool? UsesGpu => _gpuState switch { 1 => false, 2 => true, _ => null };
@@ -103,10 +104,14 @@ internal sealed class CanvasRenderHost : IDisposable
             canvas.ClipRect(SKRect.Create(view.ViewportWidth, view.ViewportHeight));
             if (project.Background.IsTransparent) DrawChecker(canvas, view, project.Canvas, request);
             var frame = renderer.Render(canvas, view, request.RenderScale);
-            if (gpu is not null && request.InMotion) gpu.Flush(true, true); // frame time = CPU + GPU
-            if (frame.DeferredCells > 0) ReferenceCompleted?.Invoke(); // the rest of the new cells in the next frame
+            // frame time = CPU + GPU, with the compile of a new program in the frame after a complete one
+            if (gpu is not null && (request.InMotion || _compileNext)) gpu.Flush(true, true);
+            // complete at rest: the next frame compiles a waiting program behind the image already shown
+            _compileNext = !request.InMotion && frame.PendingCells == 0 && frame.DeferredCells == 0 && frame.NewProgramCells > 0;
+            if (frame.DeferredCells > 0 || _compileNext) ReferenceCompleted?.Invoke(); // deferred: the rest of the new cells in the next frame
             FrameRendered?.Invoke(new CanvasFrameInfo(request.RenderScale, request.InMotion, frame.PendingCells,
-                clock.Elapsed.TotalMilliseconds, gpu is not null, ReferenceError(frame, renderer.LastReferenceError), frame.DeferredCells));
+                clock.Elapsed.TotalMilliseconds, gpu is not null, ReferenceError(frame, renderer.LastReferenceError), frame.DeferredCells,
+                frame.NewProgramCells));
         }
         catch (Exception e)
         {
@@ -131,7 +136,12 @@ internal sealed class CanvasRenderHost : IDisposable
         if (_renderer is not null && ReferenceEquals(gpu, _context)) return _renderer;
         ReleaseRenderer();
         _context = gpu;
-        _renderer = new PreviewRenderer(gpu, gpu is null ? null : new PreviewOptions { MaxShaderSkslLength = PreviewOptions.GpuShaderSkslLength });
+        _renderer = new PreviewRenderer(gpu, gpu is null ? null : new PreviewOptions
+        {
+            MaxShaderSkslLength = PreviewOptions.GpuShaderSkslLength,
+            NewProgramsInMotion = false,
+            NewProgramsAfterCompleteFrame = true,
+        });
         _renderer.ReferenceCellsCompleted += OnReferenceCompleted;
         _applied = -1;
         return _renderer;

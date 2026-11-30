@@ -63,7 +63,7 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
         Settle(window);
 
         using (var frame = window.CaptureRenderedFrame())
-            frame?.Save(Path.Combine(Ui.SnapshotDir(), $"VM1T-sources-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
+            frame?.Save(Path.Combine(Ui.SnapshotDir(), $"project-sources-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
         Assert.False(w.Sources.CanImport);
         // The right panel content scrolls (taller with the shadow section) and is checked on its own by PanelsTests.Panels_fit_the_target_screens_without_cuts.
         var inspector = (Control)window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll").Content!;
@@ -79,6 +79,38 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
         if (variant == "1366x768")
             Assert.True(window.CanvasArea.Bounds.Width * window.CanvasArea.Bounds.Height
                         >= 0.55 * window.ClientSize.Width * window.ClientSize.Height);
+    });
+
+    /// <summary>The start card on an empty project and the second photo hint fit every screen of <see cref="LayoutTests"/>.</summary>
+    [Theory]
+    [MemberData(nameof(LayoutTests.Variants), MemberType = typeof(LayoutTests))]
+    public void Start_card_and_hint_fit_the_target_screens_without_cuts(string variant, string language) => WithWindow(variant, language, async (window, w) =>
+    {
+        Assert.True(window.StartCard.IsEffectivelyVisible);
+        Assert.False(window.SecondPhotoHint.IsVisible);
+        Assert.Same(w.Sources.ImportCommand, window.StartAddPhotosButton.Command);
+        Assert.Same(w.Vm.OpenCommand, Assert.IsType<MainWindow.EntryCommittingCommand>(window.StartOpenProjectButton.Command).Inner);
+        Settle(window);
+        using (var frame = window.CaptureRenderedFrame())
+            frame?.Save(Path.Combine(Ui.SnapshotDir(), $"start-guide-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
+        // The right panel content is checked on its own by PanelsTests.Panels_fit_the_target_screens_without_cuts.
+        var inspector = (Control)window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll").Content!;
+        inspector.IsVisible = false;
+        Settle(window);
+        var problems = LayoutInspector.FindProblems(window, out int texts);
+        problems.AddRange(PanelsTests.UnresolvedKeys(window).Select(t => $"unresolved key {t}"));
+        output.WriteLine($"{variant} {language}: start card {window.StartCard.Bounds.Width:0}×{window.StartCard.Bounds.Height:0} DIP, {texts} texts");
+        Assert.True(problems.Count == 0, $"{variant} {language}:\n" + string.Join("\n", problems));
+
+        await w.ImportAsync(w.WriteImage("zrodlo-1.png", 320, 200, 200, 40, 40));
+        await w.UntilReady(1);
+        inspector = (Control)window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll").Content!;
+        inspector.IsVisible = false;
+        Settle(window);
+        Assert.False(window.StartCard.IsVisible);
+        Assert.True(window.SecondPhotoHint.IsEffectivelyVisible);
+        problems = LayoutInspector.FindProblems(window, out _);
+        Assert.True(problems.Count == 0, $"{variant} {language} hint:\n" + string.Join("\n", problems));
     });
 
     /// <summary>Maximised window on 1366×768 at 100 % (client minus taskbar and caption, as in <see cref="LayoutTests"/>).</summary>

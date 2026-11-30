@@ -22,10 +22,14 @@ public sealed partial class WeaveShader : IDisposable
     private static readonly ConcurrentDictionary<string, SKRuntimeEffect> Effects = new();
     private static readonly ConcurrentDictionary<string, string> FailedSksl = new();
     private readonly ConcurrentDictionary<ShaderVariant, SKRuntimeEffect> _effects = new();
+    private readonly ConcurrentDictionary<ShaderVariant, UInt128> _programIds = new();
     private readonly ConcurrentDictionary<ShaderVariant, string> _failed = new();
     private readonly ConcurrentDictionary<ShaderVariant, int> _lengths = new();
+    private const int MaxCachedLengths = 4096;
+    private static readonly ConcurrentDictionary<(string Scene, ShaderVariant Variant), int> Lengths = new();
 
     private readonly ShaderScene _scene;
+    private readonly string _skslKey;
     private readonly OrderMapTexture? _order;
     private readonly bool _ownsOrder;
     private readonly GuideTable? _table;
@@ -39,6 +43,7 @@ public sealed partial class WeaveShader : IDisposable
         LayerOptions = layerOptions ?? TilePlanOptions.Default;
         _bakePool = bakePool ?? new BezierBakePool();
         _scene = ShaderScene.Create(project, sources, frame);
+        _skslKey = WeaveSksl.SceneKey(_scene);
         if (_scene.Sets.Count >= 2 || (_scene.Sets.Count >= 1 && _scene.Beziers.Count > 0))
         {
             _ownsOrder = sharedOrder is null;
@@ -105,14 +110,43 @@ public sealed partial class WeaveShader : IDisposable
 
     public string Sksl(ShaderVariant variant) => WeaveSksl.Build(_scene, variant);
 
-    /// <summary>Length of <see cref="Sksl"/> of <paramref name="variant"/> (generated once per variant).</summary>
-    internal int SkslLength(ShaderVariant variant) => _lengths.GetOrAdd(variant, v => Sksl(v).Length);
+    /// <summary>
+    /// Length of <see cref="Sksl"/> of <paramref name="variant"/>, generated once per variant and shared by the shaders of
+    /// scenes with the same <see cref="WeaveSksl.SceneKey"/>: the preview creates a shader for every project version,
+    /// and a drag that only moves geometry would otherwise generate the SkSL of every cell again in each frame.
+    /// </summary>
+    internal int SkslLength(ShaderVariant variant) => _lengths.GetOrAdd(variant, v =>
+    {
+        var key = (_skslKey, v);
+        if (Lengths.TryGetValue(key, out var length)) return length;
+        length = Sksl(v).Length;
+        if (Lengths.Count >= MaxCachedLengths) Lengths.Clear();
+        Lengths.TryAdd(key, length);
+        return length;
+    });
+
+    /// <summary>The key of this shader's scene in the shared SkSL length cache (tests).</summary>
+    internal string SkslSceneKey => _skslKey;
 
     private ValueList<int> SourcesOf(IEnumerable<int> sets) =>
         ValueList<int>.From(sets.SelectMany(i => _scene.Sets[i].Sources).Where(s => s >= 0).Distinct().Order());
 
     internal SKRuntimeEffect Effect(ShaderVariant variant) =>
         Compile(variant, out var errors) ?? throw new InvalidOperationException($"SkSL compile failed ({variant}): {errors}");
+
+    /// <summary>
+    /// Identity of the compiled program of <paramref name="variant"/>: a hash of its SkSL, equal across shader
+    /// instances and across recompiles of the same SkSL (the shared effect cache may hand out a new object).
+    /// </summary>
+    internal UInt128 ProgramId(ShaderVariant variant)
+    {
+        Effect(variant);
+        return _programIds[variant];
+    }
+
+    private static UInt128 ProgramIdOf(string sksl) =>
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sksl)));
 
     /// <summary>
     /// Whether <paramref name="variant"/> compiles: false when its program exceeds the Skia SkSL size limit
@@ -152,6 +186,7 @@ public sealed partial class WeaveShader : IDisposable
             if (Effects.Count >= MaxCachedEffects) Effects.Clear();
             effect = Effects.GetOrAdd(sksl, effect);
         }
+        _programIds.TryAdd(variant, ProgramIdOf(sksl));
         return _effects.GetOrAdd(variant, effect);
     }
 

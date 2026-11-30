@@ -27,15 +27,18 @@ internal sealed class PreviewFrameState : IDisposable
     private readonly Lazy<ReferenceRenderer> _referenceRenderer;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _sync = new();
+    private readonly HashSet<UInt128>? _programs;
+    private const int MaxPrograms = 256;
     private long _layerBytes;
     private bool _disposed;
 
     public PreviewFrameState(Project project, IReadOnlyDictionary<SourceId, ISourceImage> sources, PixelFrame frame,
         OrderMapTexture order, IReadOnlyDictionary<SourceId, PreviewSourceTexture> textures, PreviewOptions options,
-        BezierBakePool? bakePool = null)
+        BezierBakePool? bakePool = null, HashSet<UInt128>? programs = null)
     {
         Frame = frame;
         _options = options;
+        _programs = programs;
         Shader = WeaveShader.Create(project, sources, frame, order, bakePool);
         _referenceRenderer = new Lazy<ReferenceRenderer>(() => ReferenceRenderer.Create(project, sources, frame), LazyThreadSafetyMode.ExecutionAndPublication);
         _crops = new Dictionary<int, SourceCrop>();
@@ -73,12 +76,30 @@ internal sealed class PreviewFrameState : IDisposable
     /// <summary>The cell at (<paramref name="x"/>, <paramref name="y"/>) is built.</summary>
     public bool HasCell(int x, int y) => _cells.ContainsKey((x, y));
 
-    /// <summary>The cell of the frame grid at (<paramref name="x"/>, <paramref name="y"/>), built on first use.</summary>
-    public Cell CellAt(int x, int y, long stamp)
+    /// <summary>
+    /// Programs new to the renderer that renders at rest may still draw (<see cref="PreviewOptions.NewProgramsAfterCompleteFrame"/>);
+    /// set by the renderer before each render, used up by the cells built again in it.
+    /// </summary>
+    public int NewProgramAllowance { get; set; }
+
+    /// <summary>
+    /// The cell of the frame grid at (<paramref name="x"/>, <paramref name="y"/>), built on first use. A cell built
+    /// without a program new to the renderer (<see cref="PreviewOptions.NewProgramsInMotion"/>) is built again at rest:
+    /// at once, or with <see cref="PreviewOptions.NewProgramsAfterCompleteFrame"/> when <see cref="NewProgramAllowance"/>
+    /// is left or one of its programs has been drawn since.
+    /// </summary>
+    public Cell CellAt(int x, int y, long stamp, bool motion = false)
     {
-        if (!_cells.TryGetValue((x, y), out var cell))
+        if (_cells.TryGetValue((x, y), out var cell) && cell.Provisional && !motion
+            && (!_options.NewProgramsAfterCompleteFrame || NewProgramAllowance > 0 || cell.Pieces.Any(p => p.NewProgram is { } np && _programs!.Contains(np))))
         {
-            cell = Build(new TileRect(x, y, Math.Min(_options.CellSize, Frame.WidthPx - x), Math.Min(_options.CellSize, Frame.HeightPx - y)), stamp);
+            _cells.Remove((x, y));
+            cell.Dispose();
+            cell = null;
+        }
+        if (cell is null)
+        {
+            cell = Build(new TileRect(x, y, Math.Min(_options.CellSize, Frame.WidthPx - x), Math.Min(_options.CellSize, Frame.HeightPx - y)), stamp, motion);
             _cells[(x, y)] = cell;
         }
         cell.Stamp = stamp;
@@ -87,21 +108,21 @@ internal sealed class PreviewFrameState : IDisposable
         return cell;
     }
 
-    private Cell Build(TileRect rect, long stamp)
+    private Cell Build(TileRect rect, long stamp, bool motion)
     {
         var pieces = new List<Piece>(1);
         if (!Shader.HasBeziers)
-            pieces.Add(BuildPiece(rect, rect, null, null));
+            pieces.Add(BuildPiece(rect, rect, null, null, motion));
         else
             foreach (var (piece, tile) in Shader.Pieces(rect))
             {
                 var layers = Layers(tile, stamp);
-                pieces.Add(BuildPiece(piece, tile.Rect, tile, layers));
+                pieces.Add(BuildPiece(piece, tile.Rect, tile, layers, motion));
             }
         return new Cell(rect, pieces);
     }
 
-    private Piece BuildPiece(TileRect piece, TileRect anchor, PlannedTile? planned, LayerEntry? layers)
+    private Piece BuildPiece(TileRect piece, TileRect anchor, PlannedTile? planned, LayerEntry? layers, bool motion)
     {
         Builds++;
         var crops = new TileCrops(anchor, _crops, _opaque) { Layers = layers?.Layers };
@@ -118,6 +139,16 @@ internal sealed class PreviewFrameState : IDisposable
         var verdict = Shader.CellVariant(piece);
         if (layers is not null) verdict = Shader.WithLayers(verdict, piece, layers.Layers);
         if (!Shader.Fits(verdict)) return new Piece(piece, anchor, null, [], layers);
+
+        if (_programs is not null)
+        {
+            var program = Shader.ProgramId(v);
+            if (!_programs.Contains(program)
+                && (motion ? !_options.NewProgramsInMotion : _options.NewProgramsAfterCompleteFrame && NewProgramAllowance-- <= 0))
+                return new Piece(piece, anchor, null, [], layers) { NewProgram = program };
+            if (_programs.Count >= MaxPrograms) _programs.Clear();
+            _programs.Add(program);
+        }
 
         var owned = new List<IDisposable>();
         var shader = Shader.Build(v, crops, owned);
@@ -251,6 +282,9 @@ internal sealed class PreviewFrameState : IDisposable
         public List<Piece> Pieces { get; } = pieces;
         public long Stamp { get; set; }
 
+        /// <summary>A piece waits for a program new to the renderer: the reference draws it until the cell is built at rest.</summary>
+        public bool Provisional { get; } = pieces.Any(p => p.NewProgram is not null);
+
         public void Dispose()
         {
             foreach (var p in Pieces) p.Dispose();
@@ -267,6 +301,9 @@ internal sealed class PreviewFrameState : IDisposable
         public TileRect Anchor { get; } = anchor;
         public SKShader? Shader { get; } = shader;
         public LayerEntry? Layers { get; } = layers;
+
+        /// <summary>The program of its shader (<see cref="WeaveShader.ProgramId"/>), built without it because the renderer has not drawn that program yet.</summary>
+        public UInt128? NewProgram { get; init; }
 
         public void Dispose()
         {

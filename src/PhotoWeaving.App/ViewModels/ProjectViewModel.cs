@@ -24,7 +24,7 @@ public sealed class ProjectChangedEventArgs(Project project, bool replaced) : Ev
 /// </summary>
 public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
 {
-    // Canvas of a new project before its first source sets the size.
+    // Canvas of a new project; importing sources keeps it.
     public const int DefaultCanvasWidthPx = 3000;
     public const int DefaultCanvasHeightPx = 2000;
 
@@ -77,6 +77,7 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
 
     public Project Project => _history.Current;
     public SourcesViewModel Sources { get; }
+    internal IProjectDialogs Dialogs => _dialogs;
     public ExportViewModel Export { get; }
     public AppSettings Settings => _settings;
 

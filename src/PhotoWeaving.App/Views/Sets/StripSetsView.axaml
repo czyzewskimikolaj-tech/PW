@@ -27,14 +27,18 @@
       <Button x:Name="RemoveSetButton" Content="{l:Tr Sets_Remove}" Command="{Binding RemoveCommand}" />
     </StackPanel>
     <ListBox x:Name="SetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="OnListDoubleTapped">
       <ListBox.KeyBindings>
         <KeyBinding Gesture="Delete" Command="{Binding RemoveCommand}" />
       </ListBox.KeyBindings>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:StripSetItemViewModel">
           <StackPanel>
-            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}" />
+            <TextBox x:Name="NameBox" Text="{Binding EditText}" MaxLength="{Binding MaxNameLength}"
+                     IsVisible="{Binding IsEditing}" AutomationProperties.Name="{l:Tr Sets_Rename}"
+                     LostFocus="OnNameLostFocus"
+                     PropertyChanged="OnNamePropertyChanged" />
             <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </DataTemplate>

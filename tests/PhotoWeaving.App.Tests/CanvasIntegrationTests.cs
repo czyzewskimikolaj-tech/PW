@@ -73,6 +73,7 @@ public class CanvasIntegrationTests
     public void Status_bar_shows_zoom_and_canvas_size_in_both_languages_and_view_shortcuts_work() => World.Run(async world =>
     {
         var window = world.Open();
+        Assert.True(world.Vm.ApplyEdit(ProjectEdits.SetCanvas(world.Vm.Project, Core.Model.Canvas.TryCreate(300, 200).Canvas!)));
         await world.ImportAsync(world.WriteImage("red.png", 220, 30, 30));
         await world.UntilProxies(1);
         world.Settle();
@@ -99,7 +100,7 @@ public class CanvasIntegrationTests
         Assert.False(window.PendingValue.IsVisible);
         window.PreviewCanvas.ViewModel.PendingCells = 3;
         Assert.True(window.PendingValue.IsVisible);
-        Assert.Equal("Liczenie fragmentów: 3", window.PendingValue.Text);
+        Assert.Equal("Wyostrzanie podglądu… (3)", window.PendingValue.Text);
         window.PreviewCanvas.ViewModel.PendingCells = 0;
         Assert.False(window.PendingValue.IsVisible);
 
@@ -125,6 +126,7 @@ public class CanvasIntegrationTests
         await world.ImportAsync(Enumerable.Range(1, 4).Select(i => world.WriteImage($"zdjecie-{i}.png", (byte)(60 * i), 90, 200, 160, 100)).ToArray());
         await world.UntilProxies(4);
         var p = world.Vm.Project;
+        foreach (var started in p.StripSets.ToList()) p = ProjectEdits.RemoveStripSet(p, started.Id);
         var sets = new List<StripSetId>();
         for (var i = 0; i < ProjectLimits.MaxStripSets; i++)
         {

@@ -1,5 +1,6 @@
 using PhotoWeaving.App.CanvasView;
 using PhotoWeaving.App.Localization;
+using PhotoWeaving.Core.Model;
 
 namespace PhotoWeaving.App.ViewModels;
 
@@ -14,7 +15,8 @@ public enum CanvasToolKind
 /// <summary>
 /// Which canvas tool is active. Curve is available while a Bézier guide set (<see cref="GuideCurveTargets"/>) or the
 /// single Bézier strips (<see cref="SelectionCurveTargets"/>) are selected; when the selection or the set type takes
-/// that away, Select becomes active again.
+/// that away, Select becomes active again. Selecting the single Bézier strips or turning the selected set into a guide
+/// picks Curve; selecting a photo in the source list picks Select. The tools can still be picked by hand.
 /// </summary>
 // Curve falls back to Select without a guide or the strips; shortcuts V and P.
 public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
@@ -25,6 +27,9 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
     private bool _canUseCurve;
     private bool _canUseBrush;
     private bool _strips;
+    private bool _guide;
+    private StripSetId? _lastSetId;
+    private SourceId? _lastSourceId;
     private bool _disposed;
 
     public CanvasToolsViewModel(ProjectViewModel project, PanelsViewModel panels)
@@ -34,6 +39,9 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
         _panels.PropertyChanged += OnPanelsPropertyChanged;
         _project.ProjectChanged += OnProjectChanged;
         Localizer.Instance.CultureChanged += OnCultureChanged;
+        _lastSetId = _panels.SelectedSetId;
+        _lastSourceId = _panels.SelectedSourceId;
+        _guide = _lastSetId is { IsBezierStrips: false } && GuideCurveTargets.For(_project.Project, _lastSetId) is not null;
         Update();
     }
 
@@ -90,16 +98,32 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
             _strips = strips;
             OnPropertyChanged(nameof(CurveTip));
         }
-        CanUseCurve = strips || GuideCurveTargets.For(_project.Project, _panels.SelectedSetId) is not null;
+        var guide = !strips && GuideCurveTargets.For(_project.Project, _panels.SelectedSetId) is not null;
+        CanUseCurve = strips || guide;
         var p = _project.Project;
         CanUseBrush = p.StripSets.Count + (p.BezierStrips.Count > 0 ? 1 : 0) >= 2;
         if (!_canUseCurve && _active == CanvasToolKind.Curve) Active = CanvasToolKind.Select;
         if (!_canUseBrush && _active == CanvasToolKind.Brush) Active = CanvasToolKind.Select;
+
+        var setId = _panels.SelectedSetId;
+        var sourceId = _panels.SelectedSourceId;
+        if (setId != _lastSetId)
+        {
+            if (strips) Active = CanvasToolKind.Curve;
+        }
+        else if (guide && !_guide)
+        {
+            Active = CanvasToolKind.Curve;
+        }
+        if (sourceId is not null && sourceId != _lastSourceId) Active = CanvasToolKind.Select;
+        _lastSetId = setId;
+        _lastSourceId = sourceId;
+        _guide = guide;
     }
 
     private void OnPanelsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PanelsViewModel.SelectedSetId)) Update();
+        if (e.PropertyName is nameof(PanelsViewModel.SelectedSetId) or nameof(PanelsViewModel.SelectedSourceId)) Update();
     }
 
     private void OnProjectChanged(object? sender, ProjectChangedEventArgs e) => Update();

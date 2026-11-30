@@ -192,7 +192,7 @@ public sealed class SourceTransformTool : ICanvasTool
         _ => null,
     };
 
-    /// <summary>Outline, corner handles, rotation handle and centre mark of the selected source (UI0 tokens).</summary>
+    /// <summary>Outline, corner handles, rotation handle and centre mark of the selected source (theme tokens).</summary>
     public void DrawOverlay(DrawingContext context, CanvasOverlayStyle style)
     {
         if (Overlay() is not { } overlay) return;

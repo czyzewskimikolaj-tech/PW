@@ -19,6 +19,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     private BezierStripsInspectorViewModel? _bezierInspector;
     private SourceInspectorViewModel? _sourceInspector;
     private Project _shown;
+    private bool _canvasTab;
     private bool _disposed;
 
     public PanelsViewModel(ProjectViewModel project)
@@ -33,11 +34,6 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
             .Select(u => new ChoiceItem(u, () => PanelEditor.UnitSymbol(u))));
         _content = Canvas;
         _shown = project.Project;
-        ShowCanvasCommand = new RelayCommand(() =>
-        {
-            Sets.SelectedItem = null;
-            _project.Sources.SelectedItem = null;
-        });
 
         Sets.PropertyChanged += OnSetsPropertyChanged;
         project.Sources.PropertyChanged += OnSourcesPropertyChanged;
@@ -62,10 +58,75 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
         {
             if (!SetField(ref _content, value)) return;
             OnPropertyChanged(nameof(IsCanvasShown));
+            OnPropertyChanged(nameof(IsCanvasTab));
+            OnPropertyChanged(nameof(IsElementTab));
         }
     }
 
     public bool IsCanvasShown => ReferenceEquals(_content, Canvas);
+
+    /// <summary>A source, a set or the Bézier strips are selected; without a selection only the canvas tab is available.</summary>
+    public bool HasSelection => _project.Sources.SelectedItem is not null || Sets.SelectedItem is not null;
+
+    /// <summary>
+    /// Tab "Canvas &amp; shadow" of the right panel. Choosing it keeps the selection, so the canvas tools and the
+    /// "Selected item" tab still refer to it; a new selection switches back to "Selected item".
+    /// </summary>
+    public bool IsCanvasTab
+    {
+        get => IsCanvasShown;
+        set
+        {
+            if (!value || IsCanvasShown) return;
+            RaiseSelectionChanging();
+            _canvasTab = true;
+            UpdateContent();
+        }
+    }
+
+    /// <summary>Tab "Selected item": parameters of the selection; ignored without a selection.</summary>
+    public bool IsElementTab
+    {
+        get => !IsCanvasShown;
+        set
+        {
+            if (!value || !IsCanvasShown) return;
+            if (!HasSelection)
+            {
+                OnPropertyChanged();
+                return;
+            }
+            RaiseSelectionChanging();
+            _canvasTab = false;
+            UpdateContent();
+        }
+    }
+
+    /// <summary>Project shadow is on (a mark on the "Canvas &amp; shadow" tab).</summary>
+    public bool IsShadowOn => _project.Project.Shadow.Enabled;
+
+    /// <summary>Tooltip of the "Canvas &amp; shadow" tab: names the mark while the shadow is on.</summary>
+    public string? ShadowOnTip => IsShadowOn ? Localizer.Instance["Inspector_ShadowOn"] : null;
+
+    /// <summary>Raised after <see cref="ShowShadowSettings"/>: the view brings the shadow section into view.</summary>
+    public event EventHandler? ShadowSettingsRequested;
+
+    /// <summary>Switches to the "Canvas &amp; shadow" tab and asks the view to show the shadow section.</summary>
+    public void ShowShadowSettings()
+    {
+        IsCanvasTab = true;
+        ShadowSettingsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised after <see cref="ShowBackgroundSettings"/>: the view brings the background section into view.</summary>
+    public event EventHandler? BackgroundSettingsRequested;
+
+    /// <summary>Switches to the "Canvas &amp; shadow" tab and asks the view to show the project background.</summary>
+    public void ShowBackgroundSettings()
+    {
+        IsCanvasTab = true;
+        BackgroundSettingsRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// The selection of the shown document changed and the right panel is about to switch its content: the
@@ -101,10 +162,8 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
         BezierStrips.Select(id);
     }
 
-    /// <summary>Source selected in the source list, or null; for the canvas gestures of TRN2.</summary>
+    /// <summary>Source selected in the source list, or null; for the canvas gestures.</summary>
     public SourceId? SelectedSourceId => _project.Sources.SelectedItem?.Id;
-
-    public RelayCommand ShowCanvasCommand { get; }
 
     public ObservableCollection<ChoiceItem> LengthUnits { get; }
 
@@ -123,7 +182,11 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName != nameof(StripSetsViewModel.SelectedItem)) return;
         RaiseSelectionChanging();
-        if (Sets.SelectedItem is not null) _project.Sources.SelectedItem = null;
+        if (Sets.SelectedItem is not null)
+        {
+            _canvasTab = false;
+            _project.Sources.SelectedItem = null;
+        }
         UpdateContent();
     }
 
@@ -131,7 +194,11 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName != nameof(SourcesViewModel.SelectedItem)) return;
         RaiseSelectionChanging();
-        if (_project.Sources.SelectedItem is not null) Sets.SelectedItem = null;
+        if (_project.Sources.SelectedItem is not null)
+        {
+            _canvasTab = false;
+            Sets.SelectedItem = null;
+        }
         UpdateContent();
     }
 
@@ -143,6 +210,16 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     private void UpdateContent()
     {
         Editor.ClearError();
+        OnPropertyChanged(nameof(HasSelection));
+        if (_canvasTab && HasSelection)
+        {
+            Canvas.Refresh();
+            Content = Canvas;
+            OnPropertyChanged(nameof(SelectedSetId));
+            OnPropertyChanged(nameof(SelectedSourceId));
+            OnPropertyChanged(nameof(SelectedBezierStripId));
+            return;
+        }
         if (_project.Sources.SelectedItem is { } source && _project.Project.Sources.Any(s => s.Id == source.Id))
         {
             if (_sourceInspector?.Id != source.Id) _sourceInspector = new SourceInspectorViewModel(Editor, source.Id);
@@ -164,7 +241,9 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
                 Content = BezierStrips;
                 break;
             case { } item:
-                if (_setInspector?.Id != item.Id) _setInspector = new StripSetInspectorViewModel(Editor, item.Id, Background);
+                if (_setInspector?.Id != item.Id)
+                    _setInspector = new StripSetInspectorViewModel(Editor, item.Id, Background, Canvas.Shadow, ShowShadowSettings,
+                        ShowBackgroundSettings);
                 _setInspector.Refresh();
                 Content = _setInspector;
                 break;
@@ -182,6 +261,8 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     private void OnProjectChanged(object? sender, ProjectChangedEventArgs e)
     {
         _shown = e.Project;
+        OnPropertyChanged(nameof(IsShadowOn));
+        OnPropertyChanged(nameof(ShadowOnTip));
         Sets.Sync();
         if (e.Replaced) Sets.SelectedItem = null;
         if (_setInspector is { Exists: false }) _setInspector = null;
@@ -211,6 +292,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
             foreach (var u in LengthUnits) u.Refresh();
             OnPropertyChanged(nameof(SelectedLengthUnit));
         });
+        OnPropertyChanged(nameof(ShadowOnTip));
         Sets.RefreshTexts();
         _setInspector?.RefreshTexts();
         _bezierInspector?.RefreshTexts();

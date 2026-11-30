@@ -30,7 +30,7 @@ public sealed class SourcesViewModelTests
 
         var model = Assert.Single(w.Vm.Project.Sources);
         Assert.Equal((2400, 1600), (model.WidthPx, model.HeightPx));
-        Assert.Equal((2400, 1600), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         Assert.Equal(hash, model.File.Fingerprint!.Sha256);
         var proxy = w.Sources.GetProxy(model.Id);
         Assert.NotNull(proxy);
@@ -55,7 +55,7 @@ public sealed class SourcesViewModelTests
     });
 
     [Fact]
-    public void Importing_several_files_is_one_undo_step_that_also_sets_the_canvas() => ProjectWorld.Run(async w =>
+    public void Importing_several_files_is_one_undo_step_that_keeps_the_default_canvas() => ProjectWorld.Run(async w =>
     {
         var first = w.WriteImage("a.png", 320, 200, 255, 0, 0);
         var second = w.WriteImage("b.png", 200, 300, 0, 0, 255);
@@ -65,7 +65,7 @@ public sealed class SourcesViewModelTests
         await w.UntilReady(2);
 
         Assert.Equal(undoBefore + 1, w.Vm.UndoCount);
-        Assert.Equal((320, 200), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         Assert.Equal(new[] { first, second }, w.Vm.Project.Sources.Select(s => s.File.Path));
         Assert.Equal(new[] { 1, 2 }, w.Sources.Items.Select(i => i.Number));
 
@@ -78,9 +78,22 @@ public sealed class SourcesViewModelTests
 
         Assert.True(w.Vm.Redo());
         Assert.Equal(2, w.Vm.Project.Sources.Count);
-        Assert.Equal((320, 200), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         await w.UntilReady(2);
         Assert.All(w.Vm.Project.Sources, s => Assert.NotNull(w.Sources.GetProxy(s.Id)));
+    });
+
+    [Fact]
+    public void Importing_the_first_source_keeps_a_canvas_set_by_the_user() => ProjectWorld.Run(async w =>
+    {
+        var canvas = Canvas.TryCreate(1200, 1500, 150).Canvas!;
+        Assert.True(w.Vm.ApplyEdit(ProjectEdits.SetCanvas(w.Vm.Project, canvas)));
+
+        await w.ImportAsync(w.WriteImage("a.png", 320, 200, 255, 0, 0));
+        await w.UntilReady(1);
+
+        Assert.Single(w.Vm.Project.Sources);
+        Assert.Equal(canvas, w.Vm.Project.Canvas);
     });
 
     [Theory]
