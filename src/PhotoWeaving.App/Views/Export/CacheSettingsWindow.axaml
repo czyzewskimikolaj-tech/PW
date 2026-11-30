@@ -6,6 +6,7 @@
         x:Class="PhotoWeaving.App.Views.Export.CacheSettingsWindow"
         x:DataType="vm:CacheSettingsViewModel"
         Title="{l:Tr CacheSettings_Title}"
+        Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
         Width="560" SizeToContent="Height" CanResize="False"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Pw.Brush.Panel}">

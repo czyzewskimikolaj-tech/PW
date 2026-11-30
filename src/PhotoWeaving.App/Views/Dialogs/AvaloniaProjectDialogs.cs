@@ -170,7 +170,7 @@ internal sealed class PromptWindow : Window
 
     public static async Task<int> ShowAsync(Window owner, string title, string message, IReadOnlyList<string> buttons)
     {
-        var window = new PromptWindow(title, message, buttons);
+        var window = new PromptWindow(title, message, buttons) { Icon = owner.Icon };
         if (owner.IsVisible)
         {
             await window.ShowDialog(owner);

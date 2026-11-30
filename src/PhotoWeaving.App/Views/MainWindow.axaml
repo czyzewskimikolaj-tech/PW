@@ -4,6 +4,7 @@
         xmlns:cv="using:PhotoWeaving.App.CanvasView"
         x:Class="PhotoWeaving.App.Views.MainWindow"
         Title="{l:Tr App_Title}"
+        Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
         Background="{DynamicResource Pw.Brush.Window}">
   <!-- Shell layout. Panel and canvas content goes into the
        named ContentControl slots: LeftPanelSlot, RightPanelSlot, CanvasSlot. -->

@@ -6,6 +6,7 @@
         x:Class="PhotoWeaving.App.Views.Export.ExportWindow"
         x:DataType="vm:ExportViewModel"
         Title="{l:Tr Export_Window_Title}"
+        Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
         Width="880" Height="620" MinWidth="720" MinHeight="420"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Pw.Brush.Panel}">
