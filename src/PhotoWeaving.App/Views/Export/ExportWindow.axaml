@@ -8,7 +8,7 @@
         x:DataType="vm:ExportViewModel"
         Title="{l:Tr Export_Window_Title}"
         Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
-        Width="880" Height="620" MinWidth="720" MinHeight="420"
+        Width="888" Height="620" MinWidth="720" MinHeight="420"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Pw.Brush.Panel}">
   <Window.Styles>
@@ -16,6 +16,10 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Pw.Brush.Divider}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
       <Setter Property="Padding" Value="0,4,0,6" />
+    </Style>
+    <!-- Narrow side padding so the longest size and colour values fit their columns. -->
+    <Style Selector="Border.targetRow TextBox, Border.targetRow NumericUpDown /template/ TextBox">
+      <Setter Property="Padding" Value="3,3,3,3" />
     </Style>
     <Style Selector="Border.blocks">
       <Setter Property="Background" Value="{DynamicResource Pw.Brush.Window}" />
@@ -103,7 +107,7 @@
                 Command="{Binding AddVersionCommand}" />
       </Grid>
       <Grid x:Name="ExportTargetsHeader" DockPanel.Dock="Top" Margin="0,8,14,2"
-            ColumnDefinitions="164,96,140,100,72,24,84,*,Auto" ColumnSpacing="8">
+            ColumnDefinitions="144,104,140,100,68,Auto,72,*,Auto" ColumnSpacing="8">
         <TextBlock Grid.ColumnSpan="2" Classes="caption" Text="{l:Tr Export_Column_Size}" />
         <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr Export_Column_Format}" />
         <TextBlock Grid.Column="3" Classes="caption" Text="{l:Tr Export_Column_Profile}" />
@@ -115,12 +119,17 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ExportTargetViewModel">
               <Border Classes="targetRow">
-                <Grid ColumnDefinitions="164,96,140,100,72,24,84,*,Auto" RowDefinitions="Auto,Auto"
+                <Grid ColumnDefinitions="144,104,140,100,68,Auto,72,*,Auto" RowDefinitions="Auto,Auto"
                       ColumnSpacing="8" RowSpacing="4">
                   <CheckBox Content="{l:Tr Export_FullResolution}" IsChecked="{Binding IsFullResolution}" />
-                  <NumericUpDown Grid.Column="1" Value="{Binding LongSidePx}" Minimum="1" Maximum="1000000" Increment="100"
+                  <NumericUpDown Grid.Column="1" Value="{Binding LongSidePx}" Minimum="1" Maximum="30000" Increment="100"
                                  FormatString="0" IsVisible="{Binding !IsFullResolution}"
-                                 AutomationProperties.Name="{l:Tr Export_LongSide}" ToolTip.Tip="{l:Tr Export_LongSide}" />
+                                 AutomationProperties.Name="{l:Tr Export_LongSide}" ToolTip.Tip="{l:Tr Export_LongSide}">
+                    <NumericUpDown.InnerRightContent>
+                      <TextBlock x:Name="LongSideUnit" Classes="caption" Text="{l:Tr Export_Unit_Px}" VerticalAlignment="Center"
+                                 Margin="0,0,4,0" />
+                    </NumericUpDown.InnerRightContent>
+                  </NumericUpDown>
                   <ComboBox Grid.Column="2" HorizontalAlignment="Stretch"
                             ItemsSource="{x:Static vm:ExportTargetViewModel.Formats}" SelectedItem="{Binding Format}"
                             AutomationProperties.Name="{l:Tr Export_Column_Format}">
@@ -156,9 +165,9 @@
                   <NumericUpDown Grid.Column="4" Value="{Binding Quality}" Minimum="1" Maximum="100" Increment="1"
                                  FormatString="0" IsEnabled="{Binding UsesQuality}"
                                  AutomationProperties.Name="{l:Tr Export_Column_Quality}" />
-                  <CheckBox Grid.Column="5" IsChecked="{Binding UseBackground}" IsEnabled="{Binding !BackgroundRequired}"
+                  <CheckBox x:Name="UseBackgroundBox" Grid.Column="5" Content="{l:Tr Export_UseBackground_Label}" IsChecked="{Binding UseBackground}" IsEnabled="{Binding !BackgroundRequired}"
                             AutomationProperties.Name="{l:Tr Export_UseBackground}" ToolTip.Tip="{l:Tr Export_UseBackground}"
-                            MinWidth="0" Padding="0" />
+                            MinWidth="0" Padding="6,0,0,0" VerticalContentAlignment="Center" />
                   <TextBox Grid.Column="6" Text="{Binding BackgroundHex, UpdateSourceTrigger=LostFocus}"
                            IsEnabled="{Binding HasBackground}"
                            AutomationProperties.Name="{l:Tr Export_BackgroundColor}" ToolTip.Tip="{l:Tr Export_BackgroundColor}" />

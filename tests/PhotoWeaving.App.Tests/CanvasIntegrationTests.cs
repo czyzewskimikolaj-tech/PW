@@ -536,5 +536,6 @@ public class CanvasIntegrationTests
         public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
         public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
         public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
+        public Task<bool> ConfirmClearUnusedCacheAsync() => Task.FromResult(false);
     }
 }

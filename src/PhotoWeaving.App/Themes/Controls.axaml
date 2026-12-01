@@ -250,6 +250,20 @@
   <Style Selector="Border.statusbar TextBlock.value">
     <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextPrimary}" />
   </Style>
+  <!-- A status bar value that opens a menu: looks like the plain value, takes focus, Enter and Space. -->
+  <Style Selector="Border.statusbar Button.statusValue">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Border.statusbar Button.statusValue:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.statusbar Button.statusValue:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
   <Style Selector="Border.statusbar TextBlock.error">
     <Setter Property="Foreground" Value="{DynamicResource Pw.Brush.TextError}" />
   </Style>

@@ -372,6 +372,17 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(Settings));
     }
 
+    /// <summary>
+    /// Deletes the cache entries the open project does not use: its proxies and pyramids are pinned and entries being
+    /// read are kept. Returns the bytes freed.
+    /// </summary>
+    public long ClearUnusedCache()
+    {
+        long freed = _store.Clear();
+        Sources.RefreshCacheUsage();
+        return freed;
+    }
+
     /// <summary>Switches the interface language and remembers the choice in the settings.</summary>
     public void SetLanguage(CultureInfo culture)
     {

@@ -56,6 +56,7 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
             if (!SetField(ref _active, value)) return;
             OnPropertyChanged(nameof(IsCurveActive));
             OnPropertyChanged(nameof(IsBrushActive));
+            OnPropertyChanged(nameof(ActiveHint));
             _panels.Overrides.IsShown = value == CanvasToolKind.Brush;
         }
     }
@@ -90,6 +91,14 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
     /// <summary>Tooltip of the Curve button: how to use it on a guide or on the strips, or why it is off.</summary>
     public string CurveTip => Localizer.Instance[!_canUseCurve ? "Tool_Curve_Unavailable" : _strips ? "Tool_Curve_StripsTip" : "Tool_Curve_Tip"];
 
+    /// <summary>One sentence on how to use the active tool, for the status bar.</summary>
+    public string ActiveHint => Localizer.Instance[_active switch
+    {
+        CanvasToolKind.Curve => _strips ? "Status_Hint_CurveStrips" : "Status_Hint_Curve",
+        CanvasToolKind.Brush => "Status_Hint_Brush",
+        _ => "Status_Hint_Select",
+    }];
+
     private void Update()
     {
         var strips = _panels.SelectedSetId is { IsBezierStrips: true };
@@ -97,6 +106,7 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
         {
             _strips = strips;
             OnPropertyChanged(nameof(CurveTip));
+            OnPropertyChanged(nameof(ActiveHint));
         }
         var guide = !strips && GuideCurveTargets.For(_project.Project, _panels.SelectedSetId) is not null;
         CanUseCurve = strips || guide;
@@ -132,6 +142,7 @@ public sealed class CanvasToolsViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(CurveTip));
         OnPropertyChanged(nameof(BrushTip));
+        OnPropertyChanged(nameof(ActiveHint));
     }
 
     public void Dispose()

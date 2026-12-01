@@ -429,7 +429,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         if (!_disposed) RefreshCacheUsage();
     }, null);
 
-    private void RefreshCacheUsage()
+    internal void RefreshCacheUsage()
     {
         var status = _store.GetStatus();
         CacheUsageText = status.IsAvailable

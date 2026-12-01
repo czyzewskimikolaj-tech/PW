@@ -468,4 +468,17 @@ Replace them?</value></data>
   <data name="Start_SecondPhotoHint" xml:space="preserve"><value>Add a second photo to weave</value></data>
   <data name="Drop_Ignored_Title" xml:space="preserve"><value>Some files were skipped</value></data>
   <data name="Drop_Ignored" xml:space="preserve"><value>These files cannot be opened: {0}. Drop photos (JPEG, PNG, WebP, TIFF) or one .pweave project.</value></data>
+  <data name="Export_Unit_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Export_UseBackground_Label" xml:space="preserve"><value>Fill</value></data>
+  <data name="Status_Zoom_Tip" xml:space="preserve"><value>Click to change the zoom</value></data>
+  <data name="Status_Hint_Select" xml:space="preserve"><value>Drag the selected photo to move it; a corner scales it, Ctrl + drag rotates it.</value></data>
+  <data name="Status_Hint_Curve" xml:space="preserve"><value>Drag a node or a handle; double-click the curve to add a node.</value></data>
+  <data name="Status_Hint_CurveStrips" xml:space="preserve"><value>Click to place the nodes of a ribbon; Enter or a double-click ends it.</value></data>
+  <data name="Status_Hint_Brush" xml:space="preserve"><value>Click a crossing to flip it, or drag: On top or Underneath (X swaps).</value></data>
+  <data name="CacheSettings_ClearUnused" xml:space="preserve"><value>Clear unused</value></data>
+  <data name="CacheSettings_ClearUnused_Tip" xml:space="preserve"><value>Deletes the cache files the open project does not use; they are made again when needed.</value></data>
+  <data name="CacheSettings_Cleared" xml:space="preserve"><value>Freed: {0}</value></data>
+  <data name="Dialog_ClearCache_Title" xml:space="preserve"><value>Clear unused cache files?</value></data>
+  <data name="Dialog_ClearCache_Text" xml:space="preserve"><value>Previews and copies of photos that the open project does not use will be deleted. Another project makes them again when it is opened. Photos and project files are not touched.</value></data>
+  <data name="Dialog_Clear" xml:space="preserve"><value>Clear</value></data>
 </root>

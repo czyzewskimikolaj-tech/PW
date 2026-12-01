@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -17,7 +18,8 @@ namespace PhotoWeaving.App.Views.Inspector;
 /// the arrows move between presets, Enter picks). Picking a preset writes
 /// <see cref="ColorHex"/> once, so a bound project colour gets one undo step per pick.
 /// Below the presets a free RGB picker previews its colour on the swatch only and writes <see cref="ColorHex"/> once
-/// when the grid closes, so dragging across the spectrum is one undo step as well.
+/// when the grid closes, so dragging across the spectrum is one undo step as well. Escape closes the grid without writing it;
+/// any other way of closing (a click outside, switching to another window, closing the window) keeps the previewed colour.
 /// The grid opens to the left of the swatch, which keeps showing the colour while it is picked.
 /// </summary>
 public partial class ColorSwatchPicker : UserControl
@@ -62,6 +64,7 @@ public partial class ColorSwatchPicker : UserControl
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(grid);
         content.Children.Add(_colorView);
+        content.AddHandler(KeyDownEvent, OnContentKeyDown, RoutingStrategies.Tunnel);
         _flyout = new Flyout { Content = content, Placement = PlacementMode.LeftEdgeAlignedTop };
         _flyout.Opening += (_, _) => SyncCustomColor();
         _flyout.Closed += (_, _) => CommitCustomColor();
@@ -124,6 +127,22 @@ public partial class ColorSwatchPicker : UserControl
             ? new ImmutableSolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
             : Brushes.Transparent;
 
+    /// <summary>Escape closes the grid without writing the free colour, so the swatch returns to the colour it had on opening.</summary>
+    private void OnContentKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        Cancel();
+    }
+
+    /// <summary>Closes the grid and drops the previewed free colour.</summary>
+    public void Cancel()
+    {
+        _pending = null;
+        _flyout.Hide();
+        UpdateSwatch();
+    }
+
     /// <summary>Arrow keys move the focus across the grid, stopping at its edges.</summary>
     private static void OnGridKeyDown(object? sender, KeyEventArgs e)
     {
@@ -137,7 +156,8 @@ public partial class ColorSwatchPicker : UserControl
             _ => 0,
         };
         if (step == 0 || e.Source is not Control source) return;
-        int index = grid.Children.IndexOf(source.FindAncestorOfType<Button>(includeSelf: true)!);
+        if (source.FindAncestorOfType<Button>(includeSelf: true) is not { } preset) return;
+        int index = grid.Children.IndexOf(preset);
         if (index < 0) return;
         int next = index + step;
         bool sameRow = Math.Abs(step) != 1 || next / Columns == index / Columns;

@@ -119,6 +119,15 @@ public sealed class AvaloniaProjectDialogs(Window owner) : IProjectDialogs
         return choice == 0;
     }
 
+    public async Task<bool> ConfirmClearUnusedCacheAsync()
+    {
+        // Over the cache settings window while it is open, so the question is not hidden behind it.
+        var over = owner.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? owner;
+        var choice = await PromptWindow.ShowAsync(over, Localizer.Instance["Dialog_ClearCache_Title"],
+            Localizer.Instance["Dialog_ClearCache_Text"], [Localizer.Instance["Dialog_Clear"], Localizer.Instance["Dialog_Cancel"]]);
+        return choice == 0;
+    }
+
     private async Task<string?> PickFolderAsync(string title, string start)
     {
         var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };

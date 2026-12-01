@@ -61,11 +61,11 @@
         <DataTemplate x:DataType="vm:StripSetItemViewModel">
           <!-- The rename button sits on the title line without making it taller (negative vertical margin); the detail
                line (type, angle, photos) spans the whole row and is shortened with an ellipsis, the whole row text is in
-               the row tooltip. The name has its own tooltip with the whole name, which a long name without spaces
-               needs when it is shortened. -->
+               the row tooltip. The name repeats the row tooltip, so hovering a shortened name still shows the whole
+               name with its details. -->
           <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
             <TextBlock x:Name="SetNameText" Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}"
-                       VerticalAlignment="Center" ToolTip.Tip="{Binding Title}" />
+                       VerticalAlignment="Center" ToolTip.Tip="{Binding AccessibleName}" />
             <TextBox x:Name="NameBox" Text="{Binding EditText}" MaxLength="{Binding MaxNameLength}"
                      IsVisible="{Binding IsEditing}" AutomationProperties.Name="{l:Tr Sets_Rename}"
                      LostFocus="OnNameLostFocus"

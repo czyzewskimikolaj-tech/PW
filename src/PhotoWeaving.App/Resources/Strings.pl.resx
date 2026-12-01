@@ -467,4 +467,17 @@ Zastąpić je?</value></data>
   <data name="Start_SecondPhotoHint" xml:space="preserve"><value>Dodaj drugie zdjęcie, aby przepleść</value></data>
   <data name="Drop_Ignored_Title" xml:space="preserve"><value>Pominięto część plików</value></data>
   <data name="Drop_Ignored" xml:space="preserve"><value>Tych plików nie można otworzyć: {0}. Upuść zdjęcia (JPEG, PNG, WebP, TIFF) albo jeden projekt .pweave.</value></data>
+  <data name="Export_Unit_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Export_UseBackground_Label" xml:space="preserve"><value>Wypełnij</value></data>
+  <data name="Status_Zoom_Tip" xml:space="preserve"><value>Kliknij, by zmienić powiększenie</value></data>
+  <data name="Status_Hint_Select" xml:space="preserve"><value>Przeciągnij zaznaczone zdjęcie, by je przesunąć; narożnik skaluje, Ctrl + przeciąganie obraca.</value></data>
+  <data name="Status_Hint_Curve" xml:space="preserve"><value>Przeciągnij węzeł albo uchwyt; dwuklik na krzywej dodaje węzeł.</value></data>
+  <data name="Status_Hint_CurveStrips" xml:space="preserve"><value>Klikaj, by stawiać węzły wstążki; Enter albo dwuklik kończy.</value></data>
+  <data name="Status_Hint_Brush" xml:space="preserve"><value>Kliknij skrzyżowanie, by je odwrócić, albo przeciągnij: Na wierzch lub Pod spód (X przełącza).</value></data>
+  <data name="CacheSettings_ClearUnused" xml:space="preserve"><value>Wyczyść nieużywane</value></data>
+  <data name="CacheSettings_ClearUnused_Tip" xml:space="preserve"><value>Usuwa pliki cache, których nie używa otwarty projekt; w razie potrzeby powstaną ponownie.</value></data>
+  <data name="CacheSettings_Cleared" xml:space="preserve"><value>Zwolniono: {0}</value></data>
+  <data name="Dialog_ClearCache_Title" xml:space="preserve"><value>Wyczyścić nieużywane pliki cache?</value></data>
+  <data name="Dialog_ClearCache_Text" xml:space="preserve"><value>Zostaną usunięte podglądy i kopie zdjęć, których nie używa otwarty projekt. Inny projekt utworzy je ponownie przy otwarciu. Zdjęcia i pliki projektów zostają nietknięte.</value></data>
+  <data name="Dialog_Clear" xml:space="preserve"><value>Wyczyść</value></data>
 </root>

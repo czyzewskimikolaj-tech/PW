@@ -165,10 +165,13 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     }
 
     /// <summary>100 % about the centre of the view.</summary>
-    public void ActualSize()
+    public void ActualSize() => ZoomTo(1);
+
+    /// <summary>Sets the zoom (1 = 100 %) about the centre of the view.</summary>
+    public void ZoomTo(double zoom)
     {
         var (w, h) = DevicePixelSize();
-        ZoomAboutDevice(1 / _zoom, w / 2.0, h / 2.0);
+        ZoomAboutDevice(zoom / _zoom, w / 2.0, h / 2.0);
     }
 
     /// <summary>Zooms by <paramref name="factor"/> keeping the canvas point under <paramref name="dip"/> in place.</summary>

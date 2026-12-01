@@ -103,12 +103,16 @@
       </Grid>
     </Border>
 
-    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are).
+    <!-- Status bar: zoom (a click opens the zoom menu), canvas size, cache usage, fragments being computed (only while
+         any are); how to use the active tool at the right edge once a project is attached.
          The preview problem fills the rest and is shortened at the window edge (whole text in its tooltip). -->
     <Border x:Name="StatusBarArea" Classes="statusbar" DockPanel.Dock="Bottom">
       <DockPanel HorizontalSpacing="4">
         <TextBlock Text="{l:Tr Status_Zoom}" />
-        <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        <Button x:Name="ZoomButton" Classes="statusValue" Focusable="True" IsEnabled="False"
+                AutomationProperties.Name="{l:Tr Status_Zoom}" AutomationProperties.HelpText="{l:Tr Status_Zoom_Tip}" ToolTip.Tip="{l:Tr Status_Zoom_Tip}">
+          <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        </Button>
         <Rectangle Classes="separatorV" Height="12" />
         <TextBlock Text="{l:Tr Status_CanvasSize}" />
         <TextBlock x:Name="CanvasSizeValue" Classes="value" Text="{l:Tr Status_NoValue}" />
@@ -117,6 +121,8 @@
         <TextBlock x:Name="CacheValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         <Rectangle x:Name="PendingSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PendingValue" Classes="value" IsVisible="False" />
+        <TextBlock x:Name="ToolHintText" DockPanel.Dock="Right" Classes="caption" IsVisible="False"
+                   TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
         <Rectangle x:Name="PreviewErrorSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PreviewErrorText" Classes="caption error" IsVisible="False" TextTrimming="CharacterEllipsis" />
       </DockPanel>

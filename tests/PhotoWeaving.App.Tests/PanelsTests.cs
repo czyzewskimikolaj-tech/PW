@@ -1008,6 +1008,62 @@ public sealed class PanelsTests(ITestOutputHelper output)
     });
 
     /// <summary>
+    /// Escape while the free colour is previewed closes the grid and restores the colour it had on opening, with no undo step;
+    /// a click outside the grid keeps the previewed colour as one undo step.
+    /// </summary>
+    [Fact]
+    public void Escape_cancels_the_free_colour_and_a_click_outside_keeps_it() => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        // Popups in the window's overlay layer, so the grid takes pointer and key input through the window.
+        var overlay = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<Avalonia.Controls.Primitives.Popup>(x))
+        {
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true) },
+        };
+        window.Styles.Add(overlay);
+        Settle(window);
+        var picker = window.GetVisualDescendants().OfType<ColorSwatchPicker>().Single(p => p.Name == "GapBackgroundSwatch");
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        var content = (Panel)flyout.Content!;
+        var view = content.Children.OfType<Avalonia.Controls.ColorView>().Single();
+        var firstPreset = content.Children.OfType<Panel>().SelectMany(p => p.Children).OfType<Button>().First();
+        var start = vm.Project.Background.Color;
+        string startHex = BackgroundEditorViewModel.Format(start);
+        int before = vm.UndoCount;
+        string SwatchColour() => ((Avalonia.Media.ISolidColorBrush)picker.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Name == "SwatchFill").Background!).Color.ToString();
+
+        flyout.ShowAt(swatch);
+        Settle(window);
+        view.Color = Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56);
+        Settle(window);
+        Assert.Equal("#ff123456", SwatchColour());
+        firstPreset.Focus(NavigationMethod.Tab);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after Escape");
+        Assert.Equal(start, vm.Project.Background.Color);
+        Assert.Equal(startHex, picker.ColorHex);
+        Assert.Equal(before, vm.UndoCount);
+        Assert.Equal(Avalonia.Media.Color.FromRgb(start.R, start.G, start.B).ToString(), SwatchColour());
+
+        flyout.ShowAt(swatch);
+        Settle(window);
+        view.Color = Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56);
+        Settle(window);
+        var outside = new Point(4, window.Bounds.Height - 4);
+        window.MouseDown(outside, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(outside, MouseButton.Left, RawInputModifiers.None);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after a click outside");
+        Assert.Equal(new ColorRgb8(0x12, 0x34, 0x56), vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+        window.Styles.Remove(overlay);
+    });
+
+    /// <summary>
     /// The open grid with the free picker, on the set panel and on the canvas tab, stays inside a maximised window on
     /// 1366×768 at 100, 125 and 150 % and leaves the swatch visible.
     /// </summary>
@@ -1070,11 +1126,17 @@ public sealed class PanelsTests(ITestOutputHelper output)
             if (snapshotName is not null)
             {
                 // The spectrum draws its bitmaps on a background thread after the first layout.
-                for (int i = 0; i < 40; i++)
+                // Waits until the spectrum shape is filled with its bitmap (at most 5 s; only the snapshot depends on it).
+                bool SpectrumDrawn() => content.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ColorSpectrum>()
+                    .SelectMany(s => s.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Shape>())
+                    .Any(s => s.IsVisible && s.Name is "PART_SpectrumRectangle" or "PART_SpectrumEllipse" && s.Fill is Avalonia.Media.ImageBrush);
+                for (int i = 0; i < 200 && !SpectrumDrawn(); i++)
                 {
                     Thread.Sleep(25);
                     Settle(window);
                 }
+                output.WriteLine($"{key}: spectrum drawn {SpectrumDrawn()}");
+                Settle(window);
                 using (var frame = window.CaptureRenderedFrame())
                     frame?.Save(Path.Combine(Ui.SnapshotDir(), snapshotName), PngBitmapEncoderOptions.Default);
             }
@@ -1302,7 +1364,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
 
     /// <summary>
     /// A name as long as the editor allows, without spaces, is shortened in the set list and in the set inspector's
-    /// header; pointing at it shows the whole name.
+    /// header; pointing at it shows the whole name, in the list together with the set's details as in the row tooltip.
     /// </summary>
     [Theory]
     [InlineData("en")]
@@ -1326,7 +1388,15 @@ public sealed class PanelsTests(ITestOutputHelper output)
         foreach (var text in new[] { listName, header })
         {
             Assert.True(text.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{text.Name}: the name is not shortened");
-            Assert.Equal(name, ToolTip.GetTip(text));
+            if (text == listName)
+            {
+                Assert.NotEqual("", item.Detail);
+                Assert.Equal(item.AccessibleName, ToolTip.GetTip(text));
+                Assert.Equal(ToolTip.GetTip(row), ToolTip.GetTip(text));
+                Assert.StartsWith(name, item.AccessibleName);
+                Assert.EndsWith(item.Detail, item.AccessibleName);
+            }
+            else Assert.Equal(name, ToolTip.GetTip(text));
             // Pointing at the shortened name reaches its own tooltip, not the row's.
             var centre = text.TranslatePoint(new Point(text.Bounds.Width / 2, text.Bounds.Height / 2), window)!.Value;
             var hit = window.InputHitTest(centre) as Visual;
@@ -1496,5 +1566,6 @@ public sealed class PanelsTests(ITestOutputHelper output)
         public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
         public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
         public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
+        public Task<bool> ConfirmClearUnusedCacheAsync() => Task.FromResult(false);
     }
 }
