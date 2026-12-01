@@ -39,7 +39,15 @@ public sealed partial class WeaveShader
         if (_scene.ShadowOn)
             _casters ??= _scene.Beziers.Select(s => new BezierCasterSample(s.Shadow.OffsetX, s.Shadow.OffsetY, s.Shadow.RampWidth)).ToArray();
         var buffers = _bakePool.Rent();
-        return (new BezierLayerAtlasBaker(_scene.BezierIndex!, _casters, LayerOptions, buffers.Scratch), buffers);
+        try
+        {
+            return (new BezierLayerAtlasBaker(_scene.BezierIndex!, _casters, LayerOptions, buffers.Scratch), buffers);
+        }
+        catch
+        {
+            _bakePool.Return(buffers);
+            throw;
+        }
     }
 
     /// <summary>Parts of <paramref name="rect"/> inside one plan tile each.</summary>
@@ -61,11 +69,11 @@ public sealed partial class WeaveShader
     internal BezierTileLayers BakeLayers(TileRect piece, PlannedTile tile, List<IDisposable> owned)
     {
         var (baker, buffers) = RentBaker();
-        var planned = tile with { Rect = piece };
-        var capacity = LayerOptions.CapacityAt(tile.Size);
         var slots = 0;
         try
         {
+            var planned = tile with { Rect = piece };
+            var capacity = LayerOptions.CapacityAt(tile.Size);
             for (var pass = 0; pass < planned.Passes; pass++)
             {
                 var bake = baker.Bake(planned, pass, buffers.Atlas, pass * capacity);

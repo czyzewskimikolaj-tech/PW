@@ -110,7 +110,7 @@
       <DockPanel HorizontalSpacing="4">
         <TextBlock Text="{l:Tr Status_Zoom}" />
         <Button x:Name="ZoomButton" Classes="statusValue" Focusable="True" IsEnabled="False"
-                AutomationProperties.Name="{l:Tr Status_Zoom}" AutomationProperties.HelpText="{l:Tr Status_Zoom_Tip}" ToolTip.Tip="{l:Tr Status_Zoom_Tip}">
+                AutomationProperties.HelpText="{l:Tr Status_Zoom_Tip}" ToolTip.Tip="{l:Tr Status_Zoom_Tip}">
           <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         </Button>
         <Rectangle Classes="separatorV" Height="12" />

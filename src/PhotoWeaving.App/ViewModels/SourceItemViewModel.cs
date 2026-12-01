@@ -51,6 +51,7 @@ public sealed class SourceItemViewModel : ObservableObject
     private SourceWarning _warning;
     private SourceThumbnail? _thumbnail;
     private WeakReference<ProxyImage>? _thumbnailProxy;
+    private WorkingColorSpace _thumbnailSpace;
 
     internal SourceItemViewModel(SourceId id, string path, SourcesViewModel owner)
     {
@@ -221,13 +222,14 @@ public sealed class SourceItemViewModel : ObservableObject
     /// Shows <paramref name="proxy"/> as the thumbnail (null: the placeholder). The proxy is only weakly referenced, to
     /// skip rebuilding the thumbnail while the same proxy stays loaded.
     /// </summary>
-    internal void ShowThumbnailOf(ProxyImage? proxy)
+    internal void ShowThumbnailOf(ProxyImage? proxy, WorkingColorSpace space = WorkingColorSpace.Srgb)
     {
-        if (proxy is not null && _thumbnail is not null && _thumbnailProxy is not null
+        if (proxy is not null && _thumbnail is not null && _thumbnailProxy is not null && _thumbnailSpace == space
             && _thumbnailProxy.TryGetTarget(out var shown) && ReferenceEquals(shown, proxy))
             return;
         var old = _thumbnail;
-        _thumbnail = proxy is null ? null : SourceThumbnail.FromProxy(proxy);
+        _thumbnail = proxy is null ? null : SourceThumbnail.FromProxy(proxy, space);
+        _thumbnailSpace = space;
         _thumbnailProxy = proxy is null ? null : new WeakReference<ProxyImage>(proxy);
         if (ReferenceEquals(old, _thumbnail)) return;
         OnPropertyChanged(nameof(Thumbnail));

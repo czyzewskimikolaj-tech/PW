@@ -8,7 +8,7 @@
         x:DataType="vm:ExportViewModel"
         Title="{l:Tr Export_Window_Title}"
         Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
-        Width="888" Height="620" MinWidth="720" MinHeight="420"
+        Width="888" Height="620" MinWidth="888" MinHeight="420"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Pw.Brush.Panel}">
   <Window.Styles>
@@ -91,7 +91,14 @@
           <ItemsControl x:Name="ExportResultsList" ItemsSource="{Binding Results}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ExportedFileItem">
-                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis">
+                  <ToolTip.Tip>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Text}" />
+                      <TextBlock Text="{Binding Path}" />
+                    </StackPanel>
+                  </ToolTip.Tip>
+                </TextBlock>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -179,7 +186,7 @@
                   <Grid Grid.Row="1" Grid.ColumnSpan="9" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
                     <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" />
+                               ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
                   </Grid>
                 </Grid>
               </Border>

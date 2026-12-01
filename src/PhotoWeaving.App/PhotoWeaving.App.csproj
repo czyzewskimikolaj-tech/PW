@@ -42,4 +42,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PhotoWeaving.App.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Export allocates many large source-tile buffers; without compaction the large object heap fragments
+         and the working set peaks hundreds of MB above the live data. Level 7 lets the GC compact it. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
 </Project>

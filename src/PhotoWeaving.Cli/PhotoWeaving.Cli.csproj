@@ -19,4 +19,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PhotoWeaving.Cli.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Same GC setting as the app: compacts the large object heap fragmented by source-tile buffers
+         during export. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
 </Project>

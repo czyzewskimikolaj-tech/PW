@@ -14,7 +14,10 @@ using PhotoWeaving.App.ViewModels;
 using PhotoWeaving.App.Views;
 using PhotoWeaving.App.Views.Export;
 using PhotoWeaving.Core.Model;
+using PhotoWeaving.Imaging.Cache;
 using PhotoWeaving.Imaging.Export;
+using PhotoWeaving.Imaging.Pyramid;
+using PhotoWeaving.Imaging.Sources;
 using Xunit.Abstractions;
 
 namespace PhotoWeaving.App.Tests;
@@ -52,6 +55,7 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
         await w.UntilReady(2);
         string cacheDir = w.Settings.CacheDirectory;
         Assert.StartsWith(Path.GetFullPath(w.Root), Path.GetFullPath(cacheDir));
+        var removedFingerprint = w.Vm.Project.GetSource(w.Vm.Sources.Items[1].Id).File.Fingerprint!;
         w.Vm.Sources.SelectedItem = w.Vm.Sources.Items[1];
         w.Vm.Sources.RemoveSelectedCommand.Execute(null);
         await UiAsync.Until(() => w.Vm.Sources.Items.Count == 1, "second photo removed");
@@ -78,7 +82,11 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
         Assert.Equal(2, w.Dialogs.ClearCacheQuestions);
         long after = w.Vm.Sources.CacheStatus.UsedBytes;
         Assert.True(after < used, $"nothing freed: {used} -> {after}");
-        Assert.True(after > 0, "the open project's files were deleted");
+        var keptFingerprint = w.Vm.Project.GetSource(kept.Id).File.Fingerprint!;
+        Assert.True(w.Vm.Store.Contains(CacheKey.Proxy(keptFingerprint, ProjectSources.ProxyKeyParameters)), "the open project's proxy was deleted");
+        Assert.True(w.Vm.Store.Contains(PyramidCache.KeyFor(keptFingerprint)), "the open project's pyramid was deleted");
+        Assert.False(w.Vm.Store.Contains(CacheKey.Proxy(removedFingerprint, ProjectSources.ProxyKeyParameters)), "the removed photo's proxy stayed");
+        Assert.False(w.Vm.Store.Contains(PyramidCache.KeyFor(removedFingerprint)), "the removed photo's pyramid stayed");
         Assert.True(cache.CacheClearedText.IsEffectivelyVisible);
         Assert.Contains(w.Vm.Sources.CacheUsageText, settings.UsageText);
         Assert.Same(kept, Assert.Single(w.Vm.Sources.Items));
@@ -159,15 +167,21 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
             Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true) },
         };
         Application.Current!.Styles.Add(overlay);
-        Settle(window);
-        window.OpenZoomMenu();
-        Settle(window);
-        Assert.True(window.ZoomMenu.IsOpen, "zoom menu closed");
-        var items = window.ZoomMenu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(new[] { "Fit view", "50%", "100%", "200%" }, items.Select(i => i.Header as string));
-        Assert.Equal(new[] { "Ctrl+0", null, "Ctrl+1", null }, items.Select(ShortcutText));
-        window.ZoomMenu.Hide();
-        Application.Current.Styles.Remove(overlay);
+        try
+        {
+            Settle(window);
+            window.OpenZoomMenu();
+            Settle(window);
+            Assert.True(window.ZoomMenu.IsOpen, "zoom menu closed");
+            var items = window.ZoomMenu.Items.OfType<MenuItem>().ToList();
+            Assert.Equal(new[] { "Fit view", "50%", "100%", "200%" }, items.Select(i => i.Header as string));
+            Assert.Equal(new[] { "Ctrl+0", null, "Ctrl+1", null }, items.Select(ShortcutText));
+            window.ZoomMenu.Hide();
+        }
+        finally
+        {
+            Application.Current.Styles.Remove(overlay);
+        }
         Settle(window);
     });
 
@@ -325,6 +339,61 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
             Assert.NotNull(window.CacheSettingsDialog);
             await CloseAsync(window.CacheSettingsDialog!, () => window.CacheSettingsDialog is null);
         });
+
+    /// <summary>
+    /// Narrowed to its minimum width, the export window still shows every field of a version row whole and inside the
+    /// list, and that minimum fits the work area of 1366×768 at 100 %.
+    /// </summary>
+    [Theory]
+    [InlineData("pl")]
+    [InlineData("en")]
+    public void Version_row_fits_the_minimum_window_width(string language) =>
+        WithExport("1366x768", language, export =>
+        {
+            export.Targets[0].Format = ExportFormat.Jpeg;
+            var sized = export.AddVersion();
+            sized.Format = ExportFormat.Tiff16;
+            sized.LongSidePx = 20000;
+        }, (window, dialog, w) =>
+        {
+            Assert.True(dialog.MinWidth <= LayoutTests.Screens["1366x768"].Client.Width,
+                $"minimum width {dialog.MinWidth} DIP wider than the work area");
+            dialog.Width = dialog.MinWidth;
+            Settle(dialog);
+            Assert.Equal(dialog.MinWidth, dialog.ClientSize.Width, 1);
+            var viewport = LayoutInspector.RectIn(dialog.ExportTargetsScroll, dialog)!.Value;
+            var problems = new List<string>();
+            for (int i = 0; i < w.Vm.Export.Targets.Count; i++)
+            {
+                var row = dialog.ExportTargetsList.ContainerFromIndex(i)!;
+                var grid = row.GetVisualDescendants().OfType<Grid>().First();
+                foreach (var child in grid.Children.OfType<Control>().Where(c => c.IsEffectivelyVisible && Grid.GetRow(c) == 0))
+                {
+                    var rect = LayoutInspector.RectIn(child, dialog)!.Value;
+                    string name = $"row {i} column {Grid.GetColumn(child)} {child.GetType().Name}";
+                    if (child.Bounds.Width + 0.5 < child.DesiredSize.Width)
+                        problems.Add($"{name}: {child.Bounds.Width:0.#} DIP < desired {child.DesiredSize.Width:0.#} DIP");
+                    if (rect.Right > viewport.Right + 0.5)
+                        problems.Add($"{name}: right edge {rect.Right:0.#} > list {viewport.Right:0.#}");
+                }
+            }
+            double needed = RowDesiredWidth(dialog);
+            output.WriteLine($"{language}: minimum {dialog.MinWidth} DIP, row needs {needed:0.#} DIP, list {viewport.Width:0.#} DIP");
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+            AssertFits(dialog, "1366x768", language, minTexts: 15);
+            return Task.CompletedTask;
+        });
+
+    /// <summary>Width the first version row asks for with unlimited room.</summary>
+    private static double RowDesiredWidth(ExportWindow dialog)
+    {
+        var grid = dialog.ExportTargetsList.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Grid>().First();
+        grid.Measure(Size.Infinity);
+        double needed = grid.DesiredSize.Width;
+        grid.InvalidateMeasure();
+        Settle(dialog);
+        return needed;
+    }
 
     /// <summary>Maximised screens of <see cref="LayoutTests"/> the dialogs are checked on, one scene per language.</summary>
     private static readonly string[] DialogScreens = ["1366x768", "1920x1080", "1920x1080-125", "1920x1080-150"];

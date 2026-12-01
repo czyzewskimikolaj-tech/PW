@@ -1,4 +1,7 @@
 using PhotoWeaving.App.ViewModels;
+using PhotoWeaving.Core.Model;
+using PhotoWeaving.Imaging.Color;
+using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Imaging.Import;
 
 namespace PhotoWeaving.App.Tests;
@@ -56,12 +59,35 @@ public sealed class SourceThumbnailTests
         thumbnail.Dispose();
     });
 
-    private static ProxyImage Proxy(int width, int height, Func<int, int, byte[]> colour)
+    /// <summary>
+    /// A thumbnail of an Adobe RGB proxy shows the colour the canvas shows: the proxy converted to the working space,
+    /// within one 8-bit level; in an Adobe RGB project the pixels need no conversion.
+    /// </summary>
+    [Fact]
+    public void Adobe_rgb_thumbnail_matches_the_proxy_in_the_working_space()
+    {
+        var profile = SourceColorProfile.Embedded(IccProfiles.AdobeRgbCompatible);
+        var proxy = Proxy(640, 320, (_, _) => [40, 200, 90, 255], profile);
+        var converted = WorkingSpaceProxy.Convert(proxy, WorkingColorSpace.Srgb)!;
+        var expected = converted.Samples.Span.Slice(0, 4).ToArray().Select(v => (v + 128) / 257).ToArray();
+
+        var small = SourceThumbnail.Downscale(proxy, out int w, out int h);
+        var srgb = SourceThumbnail.InWorkingSpace(proxy, small.ToArray(), w, h, WorkingColorSpace.Srgb);
+        for (int i = 0; i < srgb.Length; i += 4)
+            for (int c = 0; c < 4; c++)
+                Assert.True(Math.Abs(srgb[i + c] - expected[c]) <= 1, $"pixel {i / 4} channel {c}: {srgb[i + c]} vs {expected[c]}");
+        Assert.True(Math.Abs(small[1] - expected[1]) + Math.Abs(small[0] - expected[0]) > 10,
+            $"unconverted ({small[0]}, {small[1]}) is already close to ({expected[0]}, {expected[1]}): the colour does not test the conversion");
+
+        Assert.Equal(small, SourceThumbnail.InWorkingSpace(proxy, small.ToArray(), w, h, WorkingColorSpace.AdobeRgb));
+    }
+
+    private static ProxyImage Proxy(int width, int height, Func<int, int, byte[]> colour, SourceColorProfile? profile = null)
     {
         var pixels = new byte[width * height * ProxyImage.BytesPerPixel];
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
                 colour(x, y).CopyTo(pixels, (y * width + x) * ProxyImage.BytesPerPixel);
-        return new ProxyImage(width, height, pixels, SourceColorProfile.AssumedSrgb, width, height);
+        return new ProxyImage(width, height, pixels, profile ?? SourceColorProfile.AssumedSrgb, width, height);
     }
 }

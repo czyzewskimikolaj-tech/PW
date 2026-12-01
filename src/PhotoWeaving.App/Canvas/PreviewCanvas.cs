@@ -462,11 +462,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
         }
         ViewModel.CanvasWidthPx = size?.WidthPx ?? 0;
         ViewModel.CanvasHeightPx = size?.HeightPx ?? 0;
-        if (_policy.InMotion)
-        {
-            _policy.End();
-            _policy.Begin(_stripSets);
-        }
+        _policy.SetStripSets(_stripSets);
         ViewChanged();
     }
 
@@ -536,7 +532,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
         ViewModel.LastFrameMilliseconds = info.FrameMilliseconds;
         ViewModel.IsGpu = info.Gpu;
         ViewModel.LastError = info.Error;
-        if (info.InMotion && _policy.OnFrame(info.FrameMilliseconds, info.RenderScale, _stripSets)) InvalidateVisual();
+        if (info.InMotion && _policy.OnFrame(info.FrameMilliseconds, info.RenderScale)) InvalidateVisual();
     }
 
     private void PostInvalidate()

@@ -110,6 +110,48 @@ public class CanvasIntegrationTests
         Assert.Equal("100%", window.ZoomValue.Text);
     });
 
+    /// <summary>
+    /// Ctrl+- and Ctrl++ (also on the numeric keypad) walk the zoom steps 50, 100 and 200 % from the keyboard and stop
+    /// at the ends; Ctrl+0 and Ctrl+1 keep fitting the view and showing 100 %.
+    /// </summary>
+    [Fact]
+    public void Ctrl_plus_and_minus_reach_50_and_200_percent() => World.Run(async world =>
+    {
+        var window = world.Open();
+        Assert.True(world.Vm.ApplyEdit(ProjectEdits.SetCanvas(world.Vm.Project, Core.Model.Canvas.TryCreate(3600, 2400).Canvas!)));
+        await world.ImportAsync(world.WriteImage("red.png", 220, 30, 30));
+        await world.UntilProxies(1);
+        world.Settle();
+        var canvas = window.PreviewCanvas.ViewModel;
+
+        world.Press(MainWindow.ActualSizeGesture);
+        world.Press(MainWindow.ZoomOutGesture);
+        Assert.Equal(0.5, canvas.Zoom, 6);
+        Assert.Equal("50%", window.ZoomValue.Text);
+        world.Press(MainWindow.ZoomOutGesture);
+        Assert.Equal(0.5, canvas.Zoom, 6);
+
+        world.Press(MainWindow.ZoomInGesture);
+        Assert.Equal(1.0, canvas.Zoom, 6);
+        world.Press(new KeyGesture(Key.Add, KeyModifiers.Control));
+        Assert.Equal(2.0, canvas.Zoom, 6);
+        Assert.Equal("200%", window.ZoomValue.Text);
+        world.Press(MainWindow.ZoomInGesture);
+        Assert.Equal(2.0, canvas.Zoom, 6);
+        world.Press(new KeyGesture(Key.Subtract, KeyModifiers.Control));
+        Assert.Equal(1.0, canvas.Zoom, 6);
+
+        world.Press(MainWindow.FitViewGesture);
+        double fit = canvas.Zoom;
+        Assert.True(fit < 0.5, $"fit zoom {fit}");
+        world.Press(MainWindow.ZoomOutGesture);
+        Assert.Equal(fit, canvas.Zoom, 6);
+        world.Press(MainWindow.ZoomInGesture);
+        Assert.Equal(0.5, canvas.Zoom, 6);
+        world.Press(MainWindow.ActualSizeGesture);
+        Assert.Equal(1.0, canvas.Zoom, 6);
+    });
+
     /// <summary>Client area of a maximised window: screen / scaling minus taskbar (40 DIP) and caption (23 DIP), as in <see cref="LayoutTests"/>.</summary>
     private static readonly (string Name, int Width, int Height, double Scaling)[] Screens =
     [

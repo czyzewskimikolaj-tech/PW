@@ -113,10 +113,10 @@ public class CanvasTests
             if (space) window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.MouseDown(start, button, RawInputModifiers.None);
             Assert.True(canvas.IsInteracting);
-            Assert.InRange(canvas.RenderScale, MotionScalePolicy.MinScale, MotionScalePolicy.MotionScale); // slow raster frames lower it
+            Assert.Equal(MotionScalePolicy.MotionScale, canvas.RenderScale, 9);
             window.MouseMove(start + new Vector(40, -25), space ? RawInputModifiers.LeftMouseButton : RawInputModifiers.MiddleMouseButton);
             using (Frame(window))
-                Assert.InRange(canvas.ViewModel.RenderScale, MotionScalePolicy.MinScale, MotionScalePolicy.MotionScale);
+                Assert.InRange(canvas.ViewModel.RenderScale, MotionScalePolicy.MotionScale, MotionScalePolicy.MaxMotionScale);
             window.MouseUp(start + new Vector(40, -25), button, RawInputModifiers.None);
             if (space) window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
 
@@ -149,9 +149,9 @@ public class CanvasTests
             Assert.Equal(expected, canvas.RenderScale, 9);
             canvas.BeginInteraction();
             using (Frame(window))
-                Assert.InRange(canvas.ViewModel.RenderScale, MotionScalePolicy.MinScale, expected); // raster frames > 11 ms lower it
+                Assert.InRange(canvas.ViewModel.RenderScale, expected, MotionScalePolicy.MaxMotionScale);
             canvas.EndInteraction();
-            Assert.True(canvas.RenderScale <= expected);
+            Assert.InRange(canvas.RenderScale, expected, MotionScalePolicy.MaxMotionScale);
             canvas.EndInteraction();
             Assert.Equal(1.0, canvas.RenderScale);
             using (Frame(window))

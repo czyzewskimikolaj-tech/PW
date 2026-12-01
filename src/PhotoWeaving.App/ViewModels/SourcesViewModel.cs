@@ -167,7 +167,11 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
 
             if (_tracked.TryGetValue(source.Id, out var trackedPath))
             {
-                if (SamePath(trackedPath, path)) continue;
+                if (SamePath(trackedPath, path))
+                {
+                    item.ShowThumbnailOf(_service.GetProxy(source.Id), project.ColorSpace);
+                    continue;
+                }
                 Untrack(source.Id);
             }
             item.Path = path;
@@ -372,7 +376,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _tracked[source.Id] = source.File.Path;
         if (_service.Current[source.Id] is { } status) item.Apply(status);
         else item.State = SourceItemState.Loading;
-        item.ShowThumbnailOf(_service.GetProxy(source.Id));
+        item.ShowThumbnailOf(_service.GetProxy(source.Id), _project.ColorSpace);
     }
 
     private void Untrack(SourceId id)
@@ -411,7 +415,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
             var hadProxy = _withProxy.Contains(item.Id);
             var wasLoading = item.State == SourceItemState.Loading;
             item.Apply(status);
-            item.ShowThumbnailOf(_service.GetProxy(item.Id));
+            item.ShowThumbnailOf(_service.GetProxy(item.Id), _project.ColorSpace);
             var hasProxy = status.Stage is not (SourceStage.Loading or SourceStage.Failed);
             if (hasProxy != hadProxy || (hasProxy && wasLoading))
             {

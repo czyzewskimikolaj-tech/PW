@@ -133,6 +133,48 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.Equal(before + 4, vm.UndoCount);
     });
 
+    /// <summary>
+    /// The guide a set gets when it first switches to the guide type ends on the canvas at 0, 45, 90 and 135° on a
+    /// landscape and a portrait canvas; a guide the set already had comes back unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData(3000, 2000)]
+    [InlineData(2000, 3000)]
+    public void Default_guide_ends_on_the_canvas_and_a_remembered_guide_is_kept(int width, int height) => WithPanels((vm, panels) =>
+    {
+        var canvas = Core.Model.Canvas.TryCreate(width, height, vm.Project.Canvas.Dpi).Canvas!;
+        vm.ApplyEdit(p => ProjectEdits.SetCanvas(p, canvas));
+        Assert.Equal((width, height), (vm.Project.Canvas.WidthPx, vm.Project.Canvas.HeightPx));
+        double longer = Math.Max(width, height);
+        var (halfWidth, halfHeight) = (width / (2 * longer), height / (2 * longer));
+        StripSetInspectorViewModel? set = null;
+        foreach (int angle in new[] { 0, 45, 90, 135 })
+        {
+            set = AddSet(panels);
+            set.Angle.FieldValue = angle;
+            set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+            var guide = Assert.IsType<BezierGuideGeometry>(vm.Project.StripSets[^1].Geometry);
+            Assert.True(guide.IsValid);
+            var (start, end) = (guide.Path.Points[0], guide.Path.Points[^1]);
+            foreach (var point in new[] { start, end })
+            {
+                Assert.True(Math.Abs(point.X) <= halfWidth + 1e-9 && Math.Abs(point.Y) <= halfHeight + 1e-9,
+                    $"{width}x{height} at {angle}°: end ({point.X:0.####}, {point.Y:0.####}) outside ±({halfWidth:0.####}, {halfHeight:0.####})");
+            }
+            double length = Math.Sqrt(Math.Pow(end.X - start.X, 2) + Math.Pow(end.Y - start.Y, 2));
+            Assert.True(length >= 2 * Math.Min(halfWidth, halfHeight) - 1e-9, $"{width}x{height} at {angle}°: guide {length:0.####} long");
+        }
+
+        var last = vm.Project.StripSets[^1].Id;
+        var drawn = new BezierGuideGeometry(135, BezierPath.Line(new(0.4, -0.45), new(-0.4, 0.45)));
+        Assert.True(drawn.IsValid);
+        Assert.True(vm.ApplyEdit(p => ProjectEdits.SetStripSetGeometry(p, last, drawn)));
+        set!.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Straight);
+        Assert.IsType<StraightGeometry>(vm.Project.StripSets[^1].Geometry);
+        set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(drawn.Path, Assert.IsType<BezierGuideGeometry>(vm.Project.StripSets[^1].Geometry).Path);
+    });
+
     [Fact]
     public void Width_over_the_strip_limit_is_rejected_with_a_message_from_resources() => WithPanels((vm, panels) =>
     {

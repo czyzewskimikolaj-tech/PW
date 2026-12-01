@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnToolKeyDown, RoutingStrategies.Bubble);
         UpdatePanelWidthClass(ClientSize.Width);
         AddViewShortcuts();
+        UpdateZoomName();
         PreviewCanvas.ViewModel.PropertyChanged += (_, _) => UpdatePendingStatus();
     }
 
@@ -59,7 +61,38 @@ public partial class MainWindow : Window
         AddShortcut(Key.NumPad0, KeyModifiers.Control, fit);
         AddShortcut(ActualSizeGesture.Key, ActualSizeGesture.KeyModifiers, actual);
         AddShortcut(Key.NumPad1, KeyModifiers.Control, actual);
+        var zoomIn = new RelayCommand(() => ZoomStep(+1));
+        var zoomOut = new RelayCommand(() => ZoomStep(-1));
+        AddShortcut(ZoomInGesture.Key, ZoomInGesture.KeyModifiers, zoomIn);
+        AddShortcut(Key.Add, KeyModifiers.Control, zoomIn);
+        AddShortcut(ZoomOutGesture.Key, ZoomOutGesture.KeyModifiers, zoomOut);
+        AddShortcut(Key.Subtract, KeyModifiers.Control, zoomOut);
         AttachZoomMenu();
+    }
+
+    /// <summary>Ctrl++ (also on the numeric keypad): the next zoom step of the zoom menu above the current zoom.</summary>
+    public static readonly KeyGesture ZoomInGesture = new(Key.OemPlus, KeyModifiers.Control);
+
+    /// <summary>Ctrl+- (also on the numeric keypad): the next zoom step of the zoom menu below the current zoom.</summary>
+    public static readonly KeyGesture ZoomOutGesture = new(Key.OemMinus, KeyModifiers.Control);
+
+    /// <summary>
+    /// The zoom step after <paramref name="zoom"/> in <paramref name="direction"/> (positive: larger), or null when
+    /// <paramref name="zoom"/> is already at or past the last step that way.
+    /// </summary>
+    internal static double? NextZoomStep(double zoom, int direction)
+    {
+        const double tolerance = 1e-6;
+        return direction > 0
+            ? ZoomMenuSteps.Where(s => s > zoom * (1 + tolerance)).Cast<double?>().FirstOrDefault()
+            : ZoomMenuSteps.Where(s => s < zoom * (1 - tolerance)).Cast<double?>().LastOrDefault();
+    }
+
+    private void ZoomStep(int direction)
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        if (canvas.CanvasWidthPx <= 0) return;
+        if (NextZoomStep(canvas.Zoom, direction) is double step) PreviewCanvas.ZoomTo(step);
     }
 
     /// <summary>Zoom steps of the status bar menu after Fit view; 1 = 100 %.</summary>
@@ -122,6 +155,7 @@ public partial class MainWindow : Window
         bool hasCanvas = canvas.CanvasWidthPx > 0;
         ZoomValue.Text = hasCanvas ? canvas.ZoomText : Localizer.Instance["Status_NoValue"];
         ZoomButton.IsEnabled = hasCanvas;
+        UpdateZoomName();
         CanvasSizeValue.Text = hasCanvas ? canvas.CanvasSizeText : Localizer.Instance["Status_NoValue"];
     }
 
@@ -204,7 +238,19 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void OnCultureChanged(object? sender, EventArgs e) => SyncLanguageChecks();
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        SyncLanguageChecks();
+        UpdateZoomName();
+    }
+
+    /// <summary>UI Automation name of the zoom button carries the current zoom, as the text next to it shows it.</summary>
+    private void UpdateZoomName()
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        string label = Localizer.Instance["Status_Zoom"];
+        AutomationProperties.SetName(ZoomButton, canvas.CanvasWidthPx > 0 ? $"{label} {canvas.ZoomText}" : label);
+    }
 
     private void SyncLanguageChecks()
     {

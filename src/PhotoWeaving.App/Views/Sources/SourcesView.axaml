@@ -49,8 +49,15 @@
             <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding Path}" VerticalAlignment="Bottom" />
             <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" Classes.error="{Binding IsError}"
-                       Text="{Binding StateText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DetailText}"
-                       VerticalAlignment="Top" />
+                       Text="{Binding StateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top">
+              <ToolTip.Tip>
+                <StackPanel>
+                  <TextBlock Text="{Binding StateText}" />
+                  <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap"
+                             IsVisible="{Binding DetailText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </ToolTip.Tip>
+            </TextBlock>
             <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="caption" TextWrapping="Wrap"
                        Text="{Binding DetailText}" IsVisible="{Binding IsError}" />
             <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="4">

@@ -25,6 +25,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
     // Defaults when a set switches to a type it has not used in this session.
     public static readonly RelLength DefaultAmplitude = new(0.02);
     public const double DefaultFrequency = 3;
+    /// <summary>Longest half length of the default guide, relative to the longer canvas side.</summary>
     public const double GuideHalfLength = 0.5;
 
     private readonly PanelEditor _editor;
@@ -300,7 +301,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
             SetKind.Guide => _editor.RememberedGeometry(Id, typeof(BezierGuideGeometry)) is BezierGuideGeometry b
                              && (b with { AngleDeg = angle }).IsValid
                 ? b with { AngleDeg = angle }
-                : new BezierGuideGeometry(angle, DefaultGuide(angle)),
+                : new BezierGuideGeometry(angle, DefaultGuide(angle, _editor.Project.Canvas.WidthPx, _editor.Project.Canvas.HeightPx)),
             _ => _editor.RememberedGeometry(Id, typeof(StraightGeometry)) is StraightGeometry t
                 ? t with { AngleDeg = angle }
                 : new StraightGeometry(angle, RelLength.Zero),
@@ -308,11 +309,20 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         return EditSet(s => s with { Geometry = next });
     }
 
-    /// <summary>Straight guide through the canvas centre along the set direction.</summary>
-    public static BezierPath DefaultGuide(double angleDeg)
+    /// <summary>
+    /// Straight guide through the canvas centre along the set direction, at most <see cref="GuideHalfLength"/> to each
+    /// side and ending on the canvas edge at the latest, so both end nodes lie on the canvas.
+    /// </summary>
+    public static BezierPath DefaultGuide(double angleDeg, int canvasWidthPx, int canvasHeightPx)
     {
         var rad = angleDeg * Math.PI / 180;
-        var (dx, dy) = (Math.Cos(rad) * GuideHalfLength, Math.Sin(rad) * GuideHalfLength);
+        var (cos, sin) = (Math.Cos(rad), Math.Sin(rad));
+        double longer = Math.Max(1, Math.Max(canvasWidthPx, canvasHeightPx));
+        double halfWidth = canvasWidthPx / (2 * longer), halfHeight = canvasHeightPx / (2 * longer);
+        double half = GuideHalfLength;
+        if (Math.Abs(cos) > 1e-12) half = Math.Min(half, halfWidth / Math.Abs(cos));
+        if (Math.Abs(sin) > 1e-12) half = Math.Min(half, halfHeight / Math.Abs(sin));
+        var (dx, dy) = (cos * half, sin * half);
         return BezierPath.Line(new RelPoint(-dx, -dy), new RelPoint(dx, dy));
     }
 

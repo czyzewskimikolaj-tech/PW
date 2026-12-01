@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using PhotoWeaving.Core.Model;
+using PhotoWeaving.Imaging.Color;
 using PhotoWeaving.Imaging.Import;
 
 namespace PhotoWeaving.App.ViewModels;
@@ -38,10 +40,14 @@ public sealed class SourceThumbnail : IDisposable
 
     public bool IsDisposed => _image is null;
 
-    public static SourceThumbnail FromProxy(ProxyImage proxy)
+    /// <summary>
+    /// Thumbnail of <paramref name="proxy"/> in the working space <paramref name="space"/>, so it shows the colours the
+    /// canvas shows. The downscaled pixels are converted, not the whole proxy.
+    /// </summary>
+    public static SourceThumbnail FromProxy(ProxyImage proxy, WorkingColorSpace space = WorkingColorSpace.Srgb)
     {
         ArgumentNullException.ThrowIfNull(proxy);
-        var pixels = Downscale(proxy, out int width, out int height);
+        var pixels = InWorkingSpace(proxy, Downscale(proxy, out int width, out int height), width, height, space);
         var image = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Rgba8888, AlphaFormat.Premul);
         using (var frame = image.Lock())
         {
@@ -59,6 +65,26 @@ public sealed class SourceThumbnail : IDisposable
         if (longSide <= SizePx) return (proxyWidth, proxyHeight);
         double scale = (double)SizePx / longSide;
         return (Math.Max(1, (int)Math.Round(proxyWidth * scale)), Math.Max(1, (int)Math.Round(proxyHeight * scale)));
+    }
+
+    /// <summary>
+    /// Premultiplied RGBA thumbnail pixels of <paramref name="proxy"/> converted from its profile to
+    /// <paramref name="space"/>; returned as they are when no conversion is needed.
+    /// </summary>
+    internal static byte[] InWorkingSpace(ProxyImage proxy, byte[] pixels, int width, int height, WorkingColorSpace space)
+    {
+        var small = new ProxyImage(width, height, pixels, proxy.Profile, Math.Max(width, proxy.SourceWidthPx),
+            Math.Max(height, proxy.SourceHeightPx));
+        if (WorkingSpaceProxy.Convert(small, space) is not { } converted) return pixels;
+        var samples = converted.Samples.Span;
+        var result = new byte[pixels.Length];
+        for (int i = 0; i < result.Length; i += 4)
+        {
+            int alpha = (samples[i + 3] + 128) / 257;
+            for (int c = 0; c < 3; c++) result[i + c] = (byte)((samples[i + c] * alpha + 65535 / 2) / 65535);
+            result[i + 3] = (byte)alpha;
+        }
+        return result;
     }
 
     /// <summary>Premultiplied RGBA pixels of the thumbnail, rows top to bottom without padding.</summary>

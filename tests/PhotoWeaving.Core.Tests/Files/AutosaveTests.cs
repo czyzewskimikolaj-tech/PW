@@ -295,6 +295,9 @@ public class AutosaveTests
         using var dir = new TempDir();
         var clock = new FakeClock();
         var (saved, id, projectPath, recoveryDir, autosave) = Setup(dir, clock);
+        // Recovery.Find needs a recovery file strictly newer than the project; a fast machine writes both within one tick
+        // of the file-system clock, so the project gets an older time.
+        File.SetLastWriteTimeUtc(projectPath, File.GetLastWriteTimeUtc(projectPath).AddMinutes(-1));
         Assert.Equal(AutosaveOutcome.NoChanges, autosave.Flush(saved));
         Assert.False(Directory.Exists(recoveryDir));
 

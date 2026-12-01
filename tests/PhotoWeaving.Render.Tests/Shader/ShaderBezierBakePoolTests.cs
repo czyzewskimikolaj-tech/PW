@@ -83,6 +83,40 @@ public class ShaderBezierBakePoolTests
         Assert.Equal(created, preview.BakeBuffersCreated);
     }
 
+    /// <summary>
+    /// A bake that throws (here: a tile size the atlas has no slots for, failing before and inside the pass loop) still
+    /// hands its buffers back, so the next bake reuses them instead of allocating another set.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(300)]
+    public void Failed_bake_returns_the_buffers_to_the_pool(int badSize)
+    {
+        var scene = RenderScenes.ThreeBeziersWithSet();
+        var pool = new BezierBakePool();
+        using var order = new OrderMapTexture(OrderMap.Bake(scene.Project));
+        using var shader = WeaveShader.Create(scene.Project, scene.Sources, PixelFrame.Of(scene.Project.Canvas), order, pool);
+        var (piece, tile) = shader.Pieces(Whole).First();
+        Assert.Equal(1, pool.Created);
+        Assert.Equal(1, pool.FreeCount);
+
+        var owned = new List<IDisposable>();
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => shader.BakeLayers(piece, tile with { Size = badSize }, owned));
+            Assert.Empty(owned);
+            Assert.Equal(1, pool.FreeCount);
+
+            shader.BakeLayers(piece, tile, owned);
+            Assert.Equal(1, pool.Created);
+            Assert.Equal(1, pool.FreeCount);
+        }
+        finally
+        {
+            foreach (var d in owned) d.Dispose();
+        }
+    }
+
     /// <summary>A returned buffer forgets its baker, so the pool does not keep a replaced scene's strip index alive.</summary>
     [Fact]
     public void Returned_buffers_keep_no_baker()

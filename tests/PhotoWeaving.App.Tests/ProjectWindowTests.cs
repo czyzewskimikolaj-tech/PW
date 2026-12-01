@@ -185,7 +185,17 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
 
         var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(window.ZoomButton);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
-        Assert.Equal(Localizer.Instance["Status_Zoom"], peer.GetName());
+        var canvas = window.PreviewCanvas.ViewModel;
+        Assert.Equal($"{Localizer.Instance["Status_Zoom"]} {canvas.ZoomText}", peer.GetName());
+        window.PreviewCanvas.ZoomTo(2);
+        Settle(window);
+        Assert.Equal($"{Localizer.Instance["Status_Zoom"]} {canvas.ZoomText}", peer.GetName());
+        Assert.Contains("200", peer.GetName());
+        Localizer.Instance.SetCulture(Localizer.Polish);
+        Settle(window);
+        Assert.Equal($"{Localizer.Instance["Status_Zoom"]} {canvas.ZoomText}", peer.GetName());
+        Localizer.Instance.SetCulture(Localizer.English);
+        Settle(window);
         var invoke = Assert.IsAssignableFrom<Avalonia.Automation.Provider.IInvokeProvider>(peer);
         invoke.Invoke();
         Settle(window);
@@ -193,6 +203,71 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
         window.ZoomMenu.Hide();
         Settle(window);
     });
+
+    /// <summary>
+    /// The zoom button is reachable with real key presses: Shift+Tab from the window with a canvas walks the focus to it,
+    /// Enter opens the menu, Down and Enter pick a zoom step. Tab without a modifier still toggles the panels.
+    /// Before a canvas is shown the disabled button has no background of its own.
+    /// </summary>
+    [Fact]
+    public void Zoom_steps_are_reachable_with_shift_tab_and_arrow_keys() => WithWindow("en", async (window, w) =>
+    {
+        bool enabled = window.ZoomButton.IsEnabled;
+        window.ZoomButton.IsEnabled = false;
+        Settle(window);
+        var presenter = window.ZoomButton.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>()
+            .First(p => p.Name == "PART_ContentPresenter");
+        Assert.True(presenter.Background is null or Avalonia.Media.ISolidColorBrush { Color.A: 0 },
+            "the disabled zoom button draws its own background in the status bar");
+        window.ZoomButton.IsEnabled = enabled;
+
+        await w.ImportAsync(w.WriteImage("a.png", 320, 200, 200, 60, 40));
+        await w.UntilReady(1);
+        Settle(window);
+        var canvas = window.PreviewCanvas.ViewModel;
+
+        bool panelsBefore = window.LeftPanelArea.IsVisible;
+        Press(window, Avalonia.Input.Key.Tab, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Tab);
+        Assert.NotEqual(panelsBefore, window.LeftPanelArea.IsVisible);
+        Press(window, Avalonia.Input.Key.Tab, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Tab);
+        Assert.Equal(panelsBefore, window.LeftPanelArea.IsVisible);
+
+        int presses = 0;
+        while (!window.ZoomButton.IsKeyboardFocusWithin && presses < 200)
+        {
+            Press(window, Avalonia.Input.Key.Tab, Avalonia.Input.RawInputModifiers.Shift, Avalonia.Input.PhysicalKey.Tab);
+            presses++;
+        }
+        output.WriteLine($"Shift+Tab presses to the zoom button: {presses}");
+        Assert.True(window.ZoomButton.IsKeyboardFocusWithin, "Shift+Tab does not reach the zoom button");
+        Assert.Equal(panelsBefore, window.LeftPanelArea.IsVisible);
+
+        window.PreviewCanvas.FitView();
+        Settle(window);
+        double fit = canvas.Zoom;
+        Press(window, Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter);
+        Assert.True(window.ZoomMenu.IsOpen, "Enter did not open the zoom menu");
+        var items = window.ZoomMenu.Items.OfType<MenuItem>().ToList();
+        int steps = 0;
+        while (!items[1].IsKeyboardFocusWithin && steps < items.Count + 1)
+        {
+            Press(window, Avalonia.Input.Key.Down, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.ArrowDown);
+            steps++;
+        }
+        output.WriteLine($"Down presses to the 50 % item: {steps}");
+        Assert.True(items[1].IsKeyboardFocusWithin, "Down does not reach the 50 % item");
+        Press(window, Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter);
+        Assert.False(window.ZoomMenu.IsOpen);
+        Assert.Equal(0.5, canvas.Zoom, 3);
+        Assert.NotEqual(fit, canvas.Zoom, 3);
+    });
+
+    private static void Press(Window window, Avalonia.Input.Key key, Avalonia.Input.RawInputModifiers modifiers, Avalonia.Input.PhysicalKey physical)
+    {
+        window.KeyPress(key, modifiers, physical, null);
+        window.KeyRelease(key, modifiers, physical, null);
+        Settle(window);
+    }
 
     /// <summary>
     /// The status bar names how to use the active tool and follows the language; every hint fits the bar on 1366×768
@@ -223,6 +298,42 @@ public sealed class ProjectWindowTests(ITestOutputHelper output)
         Settle(window);
         Assert.Equal(Localizer.Instance["Status_Hint_Select"], window.ToolHintText.Text);
         Localizer.Instance.SetCulture(Localizer.English);
+    });
+
+    /// <summary>
+    /// On 1920×1080 at 125 % and 150 % (the bar is 1536 and 1280 DIP wide) every tool hint fits next to the count of
+    /// pieces still being computed, in Polish and English, without being shortened.
+    /// </summary>
+    [Theory]
+    [InlineData("1920x1080-150", "pl")]
+    [InlineData("1920x1080-150", "en")]
+    [InlineData("1920x1080-125", "pl")]
+    [InlineData("1920x1080-125", "en")]
+    public void Status_bar_hint_fits_next_to_the_pending_count_on_scaled_screens(string variant, string language) =>
+        WithWindow(variant, language, async (window, w) =>
+    {
+        await w.ImportAsync(w.WriteImage("a.png", 320, 200, 200, 60, 40));
+        await w.UntilReady(1);
+        Settle(window);
+        foreach (var key in new[] { "Status_Hint_Select", "Status_Hint_Curve", "Status_Hint_CurveStrips", "Status_Hint_Brush" })
+        {
+            // No dispatcher jobs while the count is set: the next canvas frame would report its own count.
+            window.ToolHintText.Text = Localizer.Instance[key];
+            window.PreviewCanvas.ViewModel.PendingCells = 9999;
+            window.UpdateLayout();
+            Assert.True(window.PendingValue.IsEffectivelyVisible, "no pending count in the status bar");
+            Assert.True(window.ToolHintText.IsEffectivelyVisible, $"{key} is hidden");
+            var problems = LayoutInspector.FindProblems(window.StatusBarArea);
+            Assert.True(problems.Count == 0, $"{key}:\n" + string.Join("\n", problems));
+            Assert.False(window.ToolHintText.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{key} is shortened");
+            Assert.True(LayoutInspector.RectIn(window.ToolHintText, window)!.Value.Right <= window.ClientSize.Width + 0.75);
+            double gap = window.ToolHintText.Bounds.Left - window.PendingValue.Bounds.Right;
+            output.WriteLine($"{variant} {language} {key}: hint {window.ToolHintText.Bounds.Width:0} DIP, "
+                + $"pending \"{window.PendingValue.Text}\" {window.PendingValue.Bounds.Width:0} DIP, gap {gap:0} DIP, bar {window.StatusBarArea.Bounds.Width:0} DIP");
+            Assert.True(gap >= 0, $"{key} overlaps the pending count");
+        }
+        window.PreviewCanvas.ViewModel.PendingCells = 0;
+        Settle(window);
     });
 
     /// <summary>

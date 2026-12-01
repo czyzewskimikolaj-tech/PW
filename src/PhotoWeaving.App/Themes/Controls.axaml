@@ -260,7 +260,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="Border.statusbar Button.statusValue:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.statusbar Button.statusValue:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.statusbar Button.statusValue:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.statusbar Button.statusValue:pressed /template/ ContentPresenter#PART_ContentPresenter, Border.statusbar Button.statusValue:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>

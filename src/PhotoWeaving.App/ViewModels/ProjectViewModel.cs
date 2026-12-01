@@ -76,6 +76,7 @@ public sealed class ProjectViewModel : ObservableObject, IAsyncDisposable
     }
 
     public Project Project => _history.Current;
+    internal CacheStore Store => _store;
     public SourcesViewModel Sources { get; }
     internal IProjectDialogs Dialogs => _dialogs;
     public ExportViewModel Export { get; }
