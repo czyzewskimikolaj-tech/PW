@@ -17,31 +17,63 @@
                Text="{Binding LimitText}" IsVisible="{Binding !CanAdd}" />
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
       <Button x:Name="MoveSetUpButton" Classes="icon" Command="{Binding MoveUpCommand}"
-              ToolTip.Tip="{l:Tr Sets_MoveUp}" AutomationProperties.Name="{l:Tr Sets_MoveUp}">
+              ToolTip.Tip="{l:Tr Sets_MoveUp_Tip}" AutomationProperties.Name="{l:Tr Sets_MoveUp}">
         <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" RenderTransform="rotate(180deg)" />
       </Button>
       <Button x:Name="MoveSetDownButton" Classes="icon" Command="{Binding MoveDownCommand}"
-              ToolTip.Tip="{l:Tr Sets_MoveDown}" AutomationProperties.Name="{l:Tr Sets_MoveDown}">
+              ToolTip.Tip="{l:Tr Sets_MoveDown_Tip}" AutomationProperties.Name="{l:Tr Sets_MoveDown}">
         <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
       </Button>
       <Button x:Name="RemoveSetButton" Content="{l:Tr Sets_Remove}" Command="{Binding RemoveCommand}"
               AutomationProperties.Name="{l:Tr Sets_RemoveName}" />
     </StackPanel>
+    <!-- As tall as its rows; when the panel is too short it scrolls with the scroll bar always shown. -->
     <ListBox x:Name="SetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-             ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="OnListDoubleTapped">
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.AllowAutoHide="False"
+             DoubleTapped="OnListDoubleTapped">
+      <ListBox.ItemsPanel>
+        <!-- Short lists (at most a few rows): every row is measured, so the section is exactly as tall as its rows. -->
+        <ItemsPanelTemplate>
+          <StackPanel />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
       <ListBox.KeyBindings>
         <KeyBinding Gesture="Delete" Command="{Binding RemoveCommand}" />
+        <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
       </ListBox.KeyBindings>
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem" x:DataType="vm:StripSetItemViewModel">
+          <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+          <Setter Property="ToolTip.Tip" Value="{Binding AccessibleName}" />
+        </Style>
+        <!-- The rename button keeps its place in every row and shows on the hovered or selected row. -->
+        <Style Selector="ListBoxItem Button.rename">
+          <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.rename, ListBoxItem:selected Button.rename">
+          <Setter Property="Opacity" Value="1" />
+        </Style>
+      </ListBox.Styles>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:StripSetItemViewModel">
-          <StackPanel>
-            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}" />
+          <!-- The rename button sits on the title line without making it taller (negative vertical margin); the detail
+               line (type, angle, photos) spans the whole row and is shortened with an ellipsis, the whole row text is in
+               the row tooltip. -->
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}"
+                       VerticalAlignment="Center" />
             <TextBox x:Name="NameBox" Text="{Binding EditText}" MaxLength="{Binding MaxNameLength}"
                      IsVisible="{Binding IsEditing}" AutomationProperties.Name="{l:Tr Sets_Rename}"
                      LostFocus="OnNameLostFocus"
                      PropertyChanged="OnNamePropertyChanged" />
-            <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
+            <Button x:Name="RenameSetButton" Grid.Column="1" Classes="icon rename" Margin="4,-3,0,-3"
+                    VerticalAlignment="Center" IsTabStop="False" IsVisible="{Binding CanRename}" Click="OnRenameClick"
+                    ToolTip.Tip="{l:Tr Sets_RenameTip}" AutomationProperties.Name="{l:Tr Sets_RenameTip}">
+              <PathIcon Data="{StaticResource Pw.Icon.Pencil}" />
+            </Button>
+            <TextBlock x:Name="SetDetailText" Grid.Row="1" Grid.ColumnSpan="2" Classes="caption" Text="{Binding Detail}"
+                       TextTrimming="CharacterEllipsis" />
+          </Grid>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>

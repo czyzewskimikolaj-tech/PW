@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Automation;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -175,21 +176,34 @@ public class CanvasIntegrationTests
         Assert.True(problems.Count == 0, $"{language}:\n" + string.Join("\n", problems));
     });
 
-    [Fact]
-    public void Taller_source_rows_scroll_inside_the_list_and_removing_stays_reachable() => World.Run(async world =>
+    [Theory]
+    [InlineData("1366x768")]
+    [InlineData("min")]
+    public void Taller_source_rows_scroll_inside_the_list_and_removing_stays_reachable(string variant) => World.Run(async world =>
     {
         var window = world.Open("pl");
-        LayoutTests.ShowOn(window, "1366x768");
+        LayoutTests.ShowOn(window, variant);
         await world.ImportAsync(Enumerable.Range(1, 4).Select(i => world.WriteImage($"zdjecie-{i}.png", (byte)(60 * i), 90, 200)).ToArray());
         await world.UntilProxies(4);
         world.Settle();
         var (list, scroll) = SourceList(window);
         double fourRows = list.Bounds.Height;
+        // Both lists are as tall as their rows and the free space lies below the sets section.
+        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        var setScroll = setList.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.True(Math.Abs(scroll.Extent.Height - scroll.Viewport.Height) <= 0.5, "The source list is not as tall as its rows");
+        Assert.True(Math.Abs(setScroll.Extent.Height - setScroll.Viewport.Height) <= 0.5, "The set list is not as tall as its rows");
+        var panel = window.LeftPanelSlot.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "LeftPanelRoot");
+        var setsSlot = window.LeftPanelSlot.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "SetsSlot");
+        double free = panel.Bounds.Height - setsSlot.TranslatePoint(new Point(0, setsSlot.Bounds.Height), panel)!.Value.Y;
+        Assert.True(free > (variant == "min" ? 0 : 100), $"Only {free:0.#} DIP free below the sets section");
 
         foreach (var item in world.Vm.Sources.Items) item.Warning = SourceWarning.ChangedSinceSave;
         world.Settle();
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1, "Rows with warnings do not scroll inside the list");
-        Assert.True(Math.Abs(list.Bounds.Height - fourRows) <= 0.5, $"The list changed height when its rows grew ({fourRows:0.#} -> {list.Bounds.Height:0.#})");
+        Assert.True(list.Bounds.Height > fourRows + 1, $"The list did not grow with its rows ({fourRows:0.#} -> {list.Bounds.Height:0.#})");
+        Assert.Empty(PanelsTests.ListProblems(window, "SourceList"));
+        Assert.True(Math.Abs(setScroll.Extent.Height - setScroll.Viewport.Height) <= 0.5, "The set list lost rows to the source list");
 
         var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RemoveSourceButton");
         Assert.Equal(Localizer.Instance["Sources_RemoveName"], AutomationProperties.GetName(remove));
@@ -197,7 +211,6 @@ public class CanvasIntegrationTests
         var buttons = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().ToList();
         var removeSet = buttons.Single(b => b.Name == "RemoveSetButton");
         Assert.Equal(Localizer.Instance["Sets_RemoveName"], AutomationProperties.GetName(removeSet));
-        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
         double Gap(Control under, Control above) =>
             under.TranslatePoint(default, window)!.Value.Y - above.TranslatePoint(new Point(0, above.Bounds.Height), window)!.Value.Y;
         Assert.True(Math.Abs(Gap(remove, list) - Gap(removeSet, setList)) <= 0.5,
@@ -206,10 +219,97 @@ public class CanvasIntegrationTests
         Assert.Same(world.Vm.Sources.RemoveSelectedCommand, remove.Command);
         var bottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window)!.Value.Y;
         Assert.True(bottom <= window.ClientSize.Height, $"Remove button ends at {bottom:0.#} below the window");
+        var setBottom = removeSet.TranslatePoint(new Point(0, removeSet.Bounds.Height), window)!.Value.Y;
+        Assert.True(setBottom <= window.ClientSize.Height, $"Remove set button ends at {setBottom:0.#} below the window");
+        Assert.True(remove.IsEffectivelyVisible && removeSet.IsEffectivelyVisible);
         Assert.False(remove.IsEffectivelyEnabled);
         world.Vm.Sources.SelectedItem = world.Vm.Sources.Items[0];
         world.Settle();
         Assert.True(remove.IsEffectivelyEnabled);
+    });
+
+    /// <summary>Rows of both lists are announced by their text, not by the name of their view model class.</summary>
+    [Fact]
+    public void List_rows_are_named_by_their_text() => World.Run(async world =>
+    {
+        var window = world.Open("en");
+        await world.ImportAsync(world.WriteImage("alpha.png", 200, 90, 30), world.WriteImage("beta.png", 30, 90, 200));
+        await world.UntilProxies(2);
+        world.Settle();
+        var sep = Localizer.Instance["List_Separator"];
+
+        var (list, _) = SourceList(window);
+        foreach (var item in world.Vm.Sources.Items)
+        {
+            var name = AutomationProperties.GetName((Control)list.ContainerFromItem(item)!);
+            Assert.Equal(item.AccessibleName, name);
+            Assert.StartsWith(item.FileName + sep + item.StateText, name);
+        }
+        var first = world.Vm.Sources.Items[0];
+        first.Warning = SourceWarning.ChangedSinceSave;
+        world.Settle();
+        Assert.EndsWith(sep + first.WarningText, AutomationProperties.GetName((Control)list.ContainerFromItem(first)!));
+
+        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        var sets = window.Panels!.Sets.Items;
+        Assert.NotEmpty(sets);
+        foreach (var item in sets)
+            Assert.Equal(item.Title + sep + item.Detail, AutomationProperties.GetName((Control)setList.ContainerFromItem(item)!));
+    });
+
+    /// <summary>
+    /// The second line of a set row names type, angle and photos across the whole row; a long photo name is shortened
+    /// with an ellipsis and the row tooltip shows the whole text. The rename button stays on the title line.
+    /// </summary>
+    [Theory]
+    [InlineData("pl")]
+    [InlineData("en")]
+    public void Set_detail_line_names_the_photos_and_shortens_on_purpose(string language) => World.Run(async world =>
+    {
+        var window = world.Open(language);
+        LayoutTests.ShowOn(window, "1366x768");
+        await world.ImportAsync(world.WriteImage("alfa.png", 200, 90, 30),
+            world.WriteImage("a-rather-long-name-of-a-photo-file.png", 30, 90, 200));
+        await world.UntilProxies(2);
+        var p = world.Vm.Project;
+        foreach (var started in p.StripSets.ToList()) p = ProjectEdits.RemoveStripSet(p, started.Id);
+        p = ProjectEdits.AddStripSet(p, out var shortId);
+        p = ProjectEdits.SetStripSetSources(p, shortId, [p.Sources[0].Id]);
+        p = ProjectEdits.AddStripSet(p, out var longId);
+        p = ProjectEdits.SetStripSetSources(p, longId, [p.Sources[1].Id]);
+        p = ProjectEdits.AddStripSet(p, out var noneId);
+        p = ProjectEdits.SetStripSetSources(p, noneId, []);
+        Assert.True(world.Vm.ApplyEdit(p));
+        window.Panels!.Sets.Select(longId);
+        world.Settle();
+
+        var sets = window.Panels.Sets.Items;
+        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        Control Row(StripSetId id) => (Control)setList.ContainerFromItem(sets.Single(i => i.Id == id))!;
+        TextBlock DetailText(StripSetId id) =>
+            Row(id).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == LayoutInspector.SetDetailName);
+        Assert.EndsWith(" · alfa.png", DetailText(shortId).Text);
+        Assert.EndsWith(" · " + Localizer.Instance["Set_PhotoNone"], DetailText(noneId).Text);
+
+        var shortened = DetailText(longId);
+        Assert.EndsWith(" · a-rather-long-name-of-a-photo-file.png", shortened.Text);
+        Assert.Equal(TextTrimming.CharacterEllipsis, shortened.TextTrimming);
+        Assert.True(shortened.TextLayout.TextLines[0].HasCollapsed, "the long photo name must be shortened");
+        Assert.Equal(sets.Single(i => i.Id == longId).AccessibleName, ToolTip.GetTip(Row(longId)));
+        Assert.True(LayoutInspector.TrimmedOnPurpose(shortened));
+        // The detail line spans the row: it is as wide as the title line with the rename button.
+        var pencil = Row(longId).GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RenameSetButton");
+        Assert.Equal(1, pencil.Opacity);
+        // The button overhangs the title line; its icon stays above the detail line.
+        var icon = pencil.GetVisualDescendants().OfType<PathIcon>().Single();
+        var iconBottom = icon.TranslatePoint(new Point(0, icon.Bounds.Height), window)!.Value.Y;
+        Assert.True(iconBottom <= shortened.TranslatePoint(default, window)!.Value.Y + 0.5, "the rename icon reaches the detail line");
+        var pencilRight = pencil.TranslatePoint(new Point(pencil.Bounds.Width, 0), window)!.Value.X;
+        var detailRight = shortened.TranslatePoint(new Point(shortened.Bounds.Width, 0), window)!.Value.X;
+        Assert.True(Math.Abs(pencilRight - detailRight) <= 0.5, $"the detail line ends at {detailRight:0.#}, the row at {pencilRight:0.#}");
+
+        var problems = PanelsTests.Real(LayoutInspector.FindProblems(setList)).ToList();
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
     });
 
     // ---- helpers ----

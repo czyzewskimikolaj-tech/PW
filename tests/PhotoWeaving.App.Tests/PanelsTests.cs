@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -539,6 +540,85 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.Equal(undo, vm.UndoCount);
     });
 
+    /// <summary>F2 on the list and the pencil in a row open the same name editor as a double-click: Enter or leaving
+    /// the box applies, Esc cancels, undo and redo follow. The Ribbons row has no pencil and F2 ignores it.</summary>
+    [Fact]
+    public void F2_and_the_pencil_open_the_set_name_editor() => WithWindow("en", (window, vm, panels) =>
+    {
+        AddSet(panels);
+        AddSet(panels);
+        Settle(window);
+        var list = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        Control Row(StripSetItemViewModel item) => (Control)list.ContainerFromItem(item)!;
+        Button Pencil(StripSetItemViewModel item) =>
+            Row(item).GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RenameSetButton");
+        TextBox Box(StripSetItemViewModel item) =>
+            Row(item).GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NameBox");
+        void Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Settle(window);
+        }
+        var first = panels.Sets.Items[0];
+        var second = panels.Sets.Items[1];
+        var undo = vm.UndoCount;
+
+        // F2 on the selected row, Enter applies.
+        panels.Sets.SelectedItem = first;
+        Settle(window);
+        Row(first).Focus();
+        Settle(window);
+        Assert.Equal(1, Pencil(first).Opacity);
+        Assert.Equal(0, Pencil(second).Opacity);
+        Press(Key.F2);
+        Assert.True(first.IsEditing);
+        Assert.True(Box(first).IsFocused);
+        Assert.False(Pencil(first).IsVisible);
+        first.EditText = "Sky";
+        Press(Key.Enter);
+        Assert.False(first.IsEditing);
+        Assert.Equal("Sky", vm.Project.GetStripSet(first.Id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        // The pencil of another row selects it and edits it; Esc cancels.
+        Assert.Equal(Localizer.Instance["Sets_RenameTip"], AutomationProperties.GetName(Pencil(second)));
+        Pencil(second).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Same(second, panels.Sets.SelectedItem);
+        Assert.True(second.IsEditing);
+        Assert.Equal(PanelEditor.DefaultSetTitle(2), Box(second).Text);
+        second.EditText = "Ground";
+        Press(Key.Escape);
+        Assert.False(second.IsEditing);
+        Assert.Null(vm.Project.GetStripSet(second.Id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        // Leaving the box applies.
+        Pencil(second).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        second.EditText = "Ground";
+        Assert.True(Box(second).IsFocused);
+        Assert.True(window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AddSetButton").Focus());
+        Settle(window);
+        Assert.False(second.IsEditing);
+        Assert.Equal("Ground", vm.Project.GetStripSet(second.Id).Name);
+        Assert.Equal(undo + 2, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.Null(vm.Project.GetStripSet(second.Id).Name);
+        Assert.True(vm.Redo());
+        Assert.Equal("Ground", second.Title);
+
+        // The Ribbons row has no pencil and F2 does nothing there.
+        Assert.False(Pencil(panels.Sets.BezierItem).IsVisible);
+        panels.Sets.SelectedItem = panels.Sets.BezierItem;
+        Settle(window);
+        Row(panels.Sets.BezierItem).Focus();
+        Press(Key.F2);
+        Assert.False(panels.Sets.BezierItem.IsEditing);
+    });
+
     /// <summary>The list shows the stack from the top; up/down, remove, width and source are one undo
     /// step each; at <see cref="ProjectLimits.MaxBezierStrips"/> adding is off with a text from resources.</summary>
     [Fact]
@@ -834,6 +914,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
             }),
         };
         var problems = new List<string>();
+        var scrolledStates = 0;
         foreach (var (name, select) in states)
         {
             select();
@@ -857,6 +938,27 @@ public sealed class PanelsTests(ITestOutputHelper output)
                 double barLeft = bar.TranslatePoint(default, window)!.Value.X;
                 double contentRight = content.TranslatePoint(new Point(content.Bounds.Width, 0), window)!.Value.X;
                 Assert.True(barLeft >= contentRight - 0.5, $"{name}: the scroll bar covers the fields ({barLeft:0.#} < {contentRight:0.#})");
+                // The bar lies over the panel padding: the fields keep the whole width of the panel.
+                Assert.True(Math.Abs(bar.Bounds.Width - 8) <= 0.5, $"{name}: the scroll bar is {bar.Bounds.Width:0.#} DIP wide");
+                Assert.True(Math.Abs(content.Bounds.Width - (scroll.Bounds.Width - 8)) <= 0.5,
+                    $"{name}: the scroll bar narrows the fields ({content.Bounds.Width:0.#} of {scroll.Bounds.Width:0.#} DIP)");
+                scrolledStates++;
+            }
+            problems.AddRange(ListProblems(window, "SourceList").Concat(ListProblems(window, "SetList")).Select(p => $"{name}: {p}"));
+            foreach (var removeName in new[] { "RemoveSourceButton", "RemoveSetButton" })
+            {
+                var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == removeName);
+                var removeBottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window.LeftPanelSlot)!.Value.Y;
+                if (!remove.IsEffectivelyVisible || remove.Bounds.Height < 1 || removeBottom > window.LeftPanelSlot.Bounds.Height + 0.5)
+                    problems.Add($"{name}: {removeName} is not fully shown");
+            }
+            if (variant == "1366x768")
+            {
+                var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+                var setScroll = setList.GetVisualDescendants().OfType<ScrollViewer>().First();
+                Assert.Equal(ProjectLimits.MaxStripSets + 1, setList.ItemCount);
+                if (setScroll.Extent.Height > setScroll.Viewport.Height + 0.5)
+                    problems.Add($"{name}: the set list hides rows ({setScroll.Extent.Height:0} of {setScroll.Viewport.Height:0} DIP)");
             }
             if (variant == "1366x768" && name is "straight" or "guide" or "brush" && content.DesiredSize.Height > scroll.Viewport.Height + 0.5)
                 problems.Add($"{name}: set inspector scrolls ({content.DesiredSize.Height:0} of {scroll.Viewport.Height:0} DIP)");
@@ -890,6 +992,8 @@ public sealed class PanelsTests(ITestOutputHelper output)
             }
         }
         Assert.True(problems.Count == 0, $"{variant} {language}:\n" + string.Join("\n", problems));
+        // The scroll bar checks above ran: some state scrolls the right panel on the smallest screen.
+        if (variant == "1366x768") Assert.True(scrolledStates > 0, "no state scrolled the right panel");
         if (variant == "1366x768")
             Assert.True(window.CanvasArea.Bounds.Width * window.CanvasArea.Bounds.Height
                         >= 0.55 * window.ClientSize.Width * window.ClientSize.Height);
@@ -905,6 +1009,22 @@ public sealed class PanelsTests(ITestOutputHelper output)
     }
 
     // ---- helpers ----
+
+    /// <summary>A list of the left panel that scrolls shows its scroll bar without hovering, beside the rows.</summary>
+    internal static IEnumerable<string> ListProblems(MainWindow window, string listName)
+    {
+        var list = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == listName);
+        var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+        if (scroll.Extent.Height <= scroll.Viewport.Height + 0.5) yield break;
+        var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .Single(b => b.TemplatedParent == scroll && b.Orientation == Avalonia.Layout.Orientation.Vertical);
+        if (!(bar.IsEffectivelyVisible && bar.IsExpanded && bar.Bounds.Width >= 8))
+            yield return $"{listName} scrolls without a visible scroll bar";
+        var presenter = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ScrollContentPresenter>().First();
+        double barLeft = bar.TranslatePoint(default, window)!.Value.X;
+        double rowsRight = presenter.TranslatePoint(new Point(presenter.Bounds.Width, 0), window)!.Value.X;
+        if (barLeft < rowsRight - 0.5) yield return $"{listName}: the scroll bar covers the rows ({barLeft:0.#} < {rowsRight:0.#})";
+    }
 
     /// <summary>Shown texts of the form <c>[Key]</c>: what <see cref="Localizer"/> returns for a key missing in the resources.</summary>
     internal static IEnumerable<string> UnresolvedKeys(Visual root) =>

@@ -24,6 +24,15 @@ public partial class StripSetsView : UserControl
         if ((e.Source as StyledElement)?.DataContext is StripSetItemViewModel item) Sets?.BeginRename(item);
     }
 
+    // The pencil in a row selects the row and opens the same name editor as a double-click.
+    private void OnRenameClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: StripSetItemViewModel item } || Sets is not { } sets) return;
+        sets.SelectedItem = item;
+        sets.BeginRename(item);
+        e.Handled = true;
+    }
+
     private void OnNameKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Source is not TextBox { Name: "NameBox", DataContext: StripSetItemViewModel { IsEditing: true } item }) return;

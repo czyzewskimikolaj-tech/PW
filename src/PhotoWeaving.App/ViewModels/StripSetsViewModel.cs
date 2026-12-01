@@ -23,6 +23,7 @@ public sealed class StripSetsViewModel : ObservableObject
         RemoveCommand = new RelayCommand(RemoveSelected, () => _selected is { IsBezierGroup: false });
         MoveUpCommand = new RelayCommand(() => MoveSelected(-1), () => CanMove(-1));
         MoveDownCommand = new RelayCommand(() => MoveSelected(+1), () => CanMove(+1));
+        RenameCommand = new RelayCommand(() => BeginRename(_selected!), () => _selected is { CanRename: true });
         Sync();
     }
 
@@ -48,6 +49,8 @@ public sealed class StripSetsViewModel : ObservableObject
     public RelayCommand RemoveCommand { get; }
     public RelayCommand MoveUpCommand { get; }
     public RelayCommand MoveDownCommand { get; }
+    /// <summary>Starts editing the name of the selected regular set (F2).</summary>
+    public RelayCommand RenameCommand { get; }
 
     public int Count => _editor.Project.StripSets.Count;
     public bool CanAdd => ProjectEdits.CanAddStripSet(_editor.Project);
@@ -93,7 +96,7 @@ public sealed class StripSetsViewModel : ObservableObject
     /// <summary>Starts editing the name of a regular set row with its current name.</summary>
     public void BeginRename(StripSetItemViewModel item)
     {
-        if (item.IsBezierGroup || !Items.Contains(item)) return;
+        if (!item.CanRename || !Items.Contains(item)) return;
         foreach (var other in Items) other.IsEditing = false;
         item.EditText = _editor.SetTitle(item.Id);
         item.IsEditing = true;
@@ -157,6 +160,7 @@ public sealed class StripSetsViewModel : ObservableObject
         RemoveCommand.Refresh();
         MoveUpCommand.Refresh();
         MoveDownCommand.Refresh();
+        RenameCommand.Refresh();
     }
 }
 
@@ -174,15 +178,27 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
     public string Title
     {
         get => _title;
-        private set => SetField(ref _title, value);
+        private set
+        {
+            if (SetField(ref _title, value)) OnPropertyChanged(nameof(AccessibleName));
+        }
     }
 
     /// <summary>True while the row shows the name editor.</summary>
     public bool IsEditing
     {
         get => _isEditing;
-        set => SetField(ref _isEditing, value);
+        set
+        {
+            if (SetField(ref _isEditing, value)) OnPropertyChanged(nameof(CanRename));
+        }
     }
+
+    /// <summary>A regular set row that is not being edited: the row offers its rename button.</summary>
+    public bool CanRename => !IsBezierGroup && !IsEditing;
+
+    /// <summary>Name read by screen readers: the row text.</summary>
+    public string AccessibleName => Detail.Length == 0 ? Title : Title + Localizer.Instance["List_Separator"] + Detail;
 
     /// <summary>Name typed in the row editor.</summary>
     public string EditText
@@ -193,11 +209,14 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
 
     public int MaxNameLength => StripSet.MaxNameLength;
 
-    /// <summary>Type and angle of a set, or the number of single Bézier strips.</summary>
+    /// <summary>Type, angle and photos of a set, or the number of single Bézier strips.</summary>
     public string Detail
     {
         get => _detail;
-        private set => SetField(ref _detail, value);
+        private set
+        {
+            if (SetField(ref _detail, value)) OnPropertyChanged(nameof(AccessibleName));
+        }
     }
 
     internal void Refresh(PanelEditor editor)
@@ -211,8 +230,11 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
         }
         var set = p.StripSets.FirstOrDefault(s => s.Id == Id);
         if (set is null) return;
+        var photos = set.SourceIds.Count == 0
+            ? Localizer.Instance["Set_PhotoNone"]
+            : string.Join(Localizer.Instance["List_Separator"], set.SourceIds.Distinct().Select(editor.SourceName));
         Detail = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_ItemDetail"],
-            StripSetInspectorViewModel.KindLabel(set.Geometry), set.Geometry.AngleDeg);
+            StripSetInspectorViewModel.KindLabel(set.Geometry), set.Geometry.AngleDeg, photos);
     }
 }
 

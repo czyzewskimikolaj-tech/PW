@@ -1,17 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sets="using:PhotoWeaving.App.Views.Sets"
              x:Class="PhotoWeaving.App.Views.Sets.LeftPanelView">
-  <!-- Left panel content: sources above, sets below, each section takes half of the height and its list fills it, with
-       the buttons right under the list. On short windows the sources section keeps room for four rows, the header,
-       the buttons and a three-line limit note. -->
-  <Grid x:Name="LeftPanelRoot" Margin="{DynamicResource Pw.Padding.Panel}">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" MinHeight="280" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <!-- Left panel content: sources above, sets below, each section as tall as its content, the free space at the bottom;
+       a section that does not fit scrolls its list (see LeftPanelLayout). -->
+  <sets:LeftPanelLayout x:Name="LeftPanelRoot" Margin="{DynamicResource Pw.Padding.Panel}">
     <ContentControl x:Name="SourcesSlot" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-    <Rectangle Grid.Row="1" Height="1" Margin="0,7,0,8" Fill="{DynamicResource Pw.Brush.Divider}" />
-    <ContentControl x:Name="SetsSlot" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-  </Grid>
+    <Rectangle Height="1" Margin="0,7,0,8" Fill="{DynamicResource Pw.Brush.Divider}" />
+    <ContentControl x:Name="SetsSlot" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </sets:LeftPanelLayout>
 </UserControl>

@@ -264,7 +264,12 @@ public sealed class SourcesViewModelTests
         var tall = w.WriteImage("tall.png", 200, 300, 40, 40, 200);
         await w.ImportAsync(wide, tall);
         Assert.All(w.Sources.Items.Where(i => w.Sources.GetProxy(i.Id) is null), i => Assert.Null(i.Thumbnail));
+        // The first thumbnail made from the proxy is kept through the later snapshots of the same proxy (Loading → Ready).
+        await UiAsync.Until(() => w.Sources.Items[0].Thumbnail is not null, "first thumbnail");
+        var first = w.Sources.Items[0].Thumbnail!;
         await w.UntilReady(2);
+        Assert.Same(first, w.Sources.Items[0].Thumbnail);
+        Assert.False(first.IsDisposed);
 
         var (a, b) = (w.Sources.Items[0].Thumbnail!, w.Sources.Items[1].Thumbnail!);
         Assert.Equal((32, 20), (a.Width, a.Height));
@@ -272,11 +277,6 @@ public sealed class SourcesViewModelTests
         Assert.True(ThumbnailHas(a, 200, 40, 40), "Thumbnail of wide.png is not red");
         Assert.True(ThumbnailHas(b, 40, 40, 200), "Thumbnail of tall.png is not blue");
 
-        // Later snapshots of the same proxy keep the thumbnail.
-        w.Vm.ApplyEdit(p => ProjectEdits.AddStripSet(p, out _));
-        await Task.Delay(50);
-        Assert.Same(a, w.Sources.Items[0].Thumbnail);
-        Assert.False(a.IsDisposed);
     });
 
     [Fact]

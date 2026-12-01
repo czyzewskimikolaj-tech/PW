@@ -225,10 +225,13 @@
   <data name="Sets_RemoveName" xml:space="preserve"><value>Usuń zestaw</value></data>
   <data name="Sets_MoveUp" xml:space="preserve"><value>Wyżej na liście (rozstrzyga remisy w kolejności splotu)</value></data>
   <data name="Sets_MoveDown" xml:space="preserve"><value>Niżej na liście</value></data>
+  <data name="Sets_MoveUp_Tip" xml:space="preserve"><value>Wyżej na liście. Kolejność zestawów to ich priorytet: rozstrzyga remisy w kolejności splotu.</value></data>
+  <data name="Sets_MoveDown_Tip" xml:space="preserve"><value>Niżej na liście. Kolejność zestawów to ich priorytet: rozstrzyga remisy w kolejności splotu.</value></data>
   <data name="Sets_Rename" xml:space="preserve"><value>Nazwa zestawu</value></data>
+  <data name="Sets_RenameTip" xml:space="preserve"><value>Zmień nazwę zestawu (F2)</value></data>
   <data name="Sets_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} zestawy pasków. Wstążki się nie liczą.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Zestaw {0}</value></data>
-  <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}°</value></data>
+  <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}° · {2}</value></data>
   <data name="Sets_BezierTitle" xml:space="preserve"><value>Wstążki</value></data>
   <data name="Sets_BezierDetail" xml:space="preserve"><value>Wstążki: {0}</value></data>
   <data name="SetKind_Straight" xml:space="preserve"><value>Proste</value></data>
@@ -281,7 +284,7 @@
   <data name="Background_ColorValue" xml:space="preserve"><value>Kolor</value></data>
   <data name="Background_Shared" xml:space="preserve"><value>Wspólne dla całego projektu: szczeliny i odkryte płótno.</value></data>
   <data name="Background_Error_Color" xml:space="preserve"><value>Wpisz kolor jako #RRGGBB, np. #FFFFFF.</value></data>
-  <data name="Bezier_Hint" xml:space="preserve"><value>Krzywe rysuje się na płótnie narzędziem Krzywa (P). Na liście najwyższy pasek jest pierwszy.</value></data>
+  <data name="Bezier_Hint" xml:space="preserve"><value>Krzywe rysuje się na płótnie narzędziem Krzywa (P). Na liście najwyższa wstążka jest pierwsza.</value></data>
   <data name="Bezier_Add" xml:space="preserve"><value>Dodaj</value></data>
   <data name="Bezier_Remove" xml:space="preserve"><value>Usuń</value></data>
   <data name="Bezier_MoveUp" xml:space="preserve"><value>Wyżej w stosie</value></data>
@@ -358,7 +361,7 @@
   <data name="Brush_NoCrossing" xml:space="preserve"><value>Tu nie ma skrzyżowania dwóch widocznych pasków.</value></data>
   <data name="Brush_BezierOrder" xml:space="preserve"><value>Wstążki układają się między sobą według listy.</value></data>
   <data name="Brush_NoSet" xml:space="preserve"><value>Zaznacz zestaw albo zacznij pociągnięcie na pasku.</value></data>
-  <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Krzywa (P). Klikaj, by stawiać węzły nowego paska (przeciągnięcie wyciąga uchwyty); Enter albo dwuklik kończy, Esc anuluje. Kliknięcie w krzywą zaznacza jej pasek; kliknięcie za zaznaczonym węzłem końcowym przedłuża pasek.</value></data>
+  <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Krzywa (P). Klikaj, by stawiać węzły nowej wstążki (przeciągnięcie wyciąga uchwyty); Enter albo dwuklik kończy, Esc anuluje. Kliknięcie w krzywą zaznacza jej wstążkę; kliknięcie za zaznaczonym węzłem końcowym przedłuża wstążkę.</value></data>
   <data name="Export_Format_Jpeg" xml:space="preserve"><value>JPEG</value></data>
   <data name="Export_Format_Png" xml:space="preserve"><value>PNG</value></data>
   <data name="Export_Format_WebPLossy" xml:space="preserve"><value>WebP</value></data>

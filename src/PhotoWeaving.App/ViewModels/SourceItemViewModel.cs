@@ -58,7 +58,6 @@ public sealed class SourceItemViewModel : ObservableObject
         _path = path;
         RelinkCommand = new AsyncRelayCommand(() => owner.RelinkAsync(this), () => CanRelink);
         AcknowledgeWarningCommand = new RelayCommand(() => owner.AcknowledgeWarning(this), () => HasWarning);
-        RemoveCommand = new RelayCommand(() => owner.Remove(this));
     }
 
     public SourceId Id { get; }
@@ -70,6 +69,7 @@ public sealed class SourceItemViewModel : ObservableObject
         {
             if (!SetField(ref _path, value)) return;
             OnPropertyChanged(nameof(FileName));
+            OnPropertyChanged(nameof(AccessibleName));
         }
     }
 
@@ -182,6 +182,10 @@ public sealed class SourceItemViewModel : ObservableObject
         _ => "",
     };
 
+    /// <summary>Name read by screen readers: the row text (file name, state, explanation, warning).</summary>
+    public string AccessibleName => string.Join(Localizer.Instance["List_Separator"],
+        new[] { FileName, StateText, DetailText, WarningText }.Where(t => t.Length > 0));
+
     public string WarningText => _warning switch
     {
         SourceWarning.ChangedSinceSave => Localizer.Instance["Source_Warning_Changed"],
@@ -194,7 +198,6 @@ public sealed class SourceItemViewModel : ObservableObject
 
     public AsyncRelayCommand RelinkCommand { get; }
     public RelayCommand AcknowledgeWarningCommand { get; }
-    public RelayCommand RemoveCommand { get; }
 
     internal void Apply(SourceStatus status)
     {
@@ -236,6 +239,7 @@ public sealed class SourceItemViewModel : ObservableObject
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(DetailText));
         OnPropertyChanged(nameof(WarningText));
+        OnPropertyChanged(nameof(AccessibleName));
     }
 
     private string ProxyOnlyText()

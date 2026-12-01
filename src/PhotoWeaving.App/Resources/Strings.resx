@@ -226,10 +226,13 @@
   <data name="Sets_RemoveName" xml:space="preserve"><value>Remove set</value></data>
   <data name="Sets_MoveUp" xml:space="preserve"><value>Move up (decides ties in the weave order)</value></data>
   <data name="Sets_MoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="Sets_MoveUp_Tip" xml:space="preserve"><value>Move up. The order of the sets is their priority: it decides ties in the weave order.</value></data>
+  <data name="Sets_MoveDown_Tip" xml:space="preserve"><value>Move down. The order of the sets is their priority: it decides ties in the weave order.</value></data>
   <data name="Sets_Rename" xml:space="preserve"><value>Set name</value></data>
+  <data name="Sets_RenameTip" xml:space="preserve"><value>Rename the set (F2)</value></data>
   <data name="Sets_LimitReached" xml:space="preserve"><value>A project has at most {0} strip sets. Ribbons do not count.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Set {0}</value></data>
-  <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}°</value></data>
+  <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}° · {2}</value></data>
   <data name="Sets_BezierTitle" xml:space="preserve"><value>Ribbons</value></data>
   <data name="Sets_BezierDetail" xml:space="preserve"><value>Ribbons: {0}</value></data>
   <data name="SetKind_Straight" xml:space="preserve"><value>Straight</value></data>
@@ -282,7 +285,7 @@
   <data name="Background_ColorValue" xml:space="preserve"><value>Colour</value></data>
   <data name="Background_Shared" xml:space="preserve"><value>Shared by the whole project: gaps and uncovered canvas.</value></data>
   <data name="Background_Error_Color" xml:space="preserve"><value>Enter the colour as #RRGGBB, e.g. #FFFFFF.</value></data>
-  <data name="Bezier_Hint" xml:space="preserve"><value>Curves are drawn and edited on the canvas with the Curve tool (P). The list shows the top strip first.</value></data>
+  <data name="Bezier_Hint" xml:space="preserve"><value>Curves are drawn and edited on the canvas with the Curve tool (P). The list shows the top ribbon first.</value></data>
   <data name="Bezier_Add" xml:space="preserve"><value>Add</value></data>
   <data name="Bezier_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Bezier_MoveUp" xml:space="preserve"><value>Move up the stack</value></data>
@@ -359,7 +362,7 @@
   <data name="Brush_NoCrossing" xml:space="preserve"><value>No crossing of two visible strips here.</value></data>
   <data name="Brush_BezierOrder" xml:space="preserve"><value>Ribbons among themselves follow the list order.</value></data>
   <data name="Brush_NoSet" xml:space="preserve"><value>Select a set or start the stroke on a strip.</value></data>
-  <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Curve (P). Click to place the nodes of a new strip (drag to pull handles); Enter or double-click ends, Esc cancels. Click a curve to select its strip; click past a selected end node to extend the strip.</value></data>
+  <data name="Tool_Curve_StripsTip" xml:space="preserve"><value>Curve (P). Click to place the nodes of a new ribbon (drag to pull handles); Enter or double-click ends, Esc cancels. Click a curve to select its ribbon; click past a selected end node to extend the ribbon.</value></data>
   <data name="Export_Format_Jpeg" xml:space="preserve"><value>JPEG</value></data>
   <data name="Export_Format_Png" xml:space="preserve"><value>PNG</value></data>
   <data name="Export_Format_WebPLossy" xml:space="preserve"><value>WebP</value></data>
