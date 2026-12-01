@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using PhotoWeaving.App.Localization;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Core.Weave;
@@ -54,8 +52,6 @@ public sealed class BackgroundEditorViewModel(PanelEditor editor) : ObservableOb
         }
     }
 
-    public IBrush Swatch => new ImmutableSolidColorBrush(Color.FromRgb(Current.Color.R, Current.Color.G, Current.Color.B));
-
     /// <summary>One-line summary for the gap row of a set: the colour as <c>#RRGGBB</c> or "transparency".</summary>
     public string Summary => Current.IsTransparent ? Localizer.Instance["Background_Transparent"] : ColorHex;
 
@@ -65,7 +61,6 @@ public sealed class BackgroundEditorViewModel(PanelEditor editor) : ObservableOb
         OnPropertyChanged(nameof(IsTransparent));
         OnPropertyChanged(nameof(IsColor));
         OnPropertyChanged(nameof(ColorHex));
-        OnPropertyChanged(nameof(Swatch));
     }
 
     public static string Format(ColorRgb8 c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";

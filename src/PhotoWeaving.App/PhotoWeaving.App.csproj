@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
     <!-- Installer runtime (install/uninstall hooks); same version as the vpk tool in CI. No update source. -->

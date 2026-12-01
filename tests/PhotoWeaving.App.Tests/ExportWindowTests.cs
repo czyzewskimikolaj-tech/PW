@@ -217,6 +217,52 @@ public sealed class ExportWindowTests(ITestOutputHelper output)
         await UiAsync.Until(() => !export.IsRunning && Directory.EnumerateFiles(export.Folder).Any(), "export finished");
     });
 
+    [Fact]
+    public void Free_colour_of_a_version_is_written_to_its_background_when_the_grid_closes() => WithExport("1366x768", "en",
+        e => e.Targets[0].Format = ExportFormat.Jpeg, (window, dialog, w) =>
+    {
+        var target = w.Vm.Export.Targets[0];
+        var row = dialog.ExportTargetsList.ContainerFromIndex(0)!;
+        var picker = row.GetVisualDescendants().OfType<Views.Inspector.ColorSwatchPicker>().Single();
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        var view = ((Panel)flyout.Content!).Children.OfType<ColorView>().Single();
+        flyout.ShowAt(swatch);
+        Settle(dialog);
+        view.Color = Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56);
+        Settle(dialog);
+        Assert.NotEqual("#123456", target.BackgroundHex);
+        flyout.Hide();
+        Settle(dialog);
+        Assert.Equal("#123456", target.BackgroundHex);
+        return Task.CompletedTask;
+    });
+
+    /// <summary>
+    /// The grid of a version's background colour stays inside the export window on 1366×768 at 100, 125 and 150 %,
+    /// with the window limited to the work area as on opening, and leaves the swatch visible.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0, "pl")]
+    [InlineData(1.25, "pl")]
+    [InlineData(1.5, "pl")]
+    [InlineData(1.0, "en")]
+    public void Colour_grid_of_a_version_fits_the_smallest_screen(double scaling, string language) => WithExport("1366x768", language,
+        e => e.Targets[0].Format = ExportFormat.Jpeg, (window, dialog, w) =>
+    {
+        w.Vm.Export.Targets[0].BackgroundHex = "#7F95AB";
+        dialog.SetRenderScaling(scaling);
+        // The same limit as on opening: the work area of 1366×768 without the system frame.
+        var available = new Size(1366 / scaling - 16, 768 / scaling - 40 - 40);
+        dialog.Width = Math.Max(dialog.MinWidth, Math.Min(dialog.Width, available.Width));
+        dialog.Height = Math.Max(dialog.MinHeight, Math.Min(dialog.Height, available.Height));
+        Settle(dialog);
+        var row = dialog.ExportTargetsList.ContainerFromIndex(0)!;
+        var picker = row.GetVisualDescendants().OfType<Views.Inspector.ColorSwatchPicker>().Single();
+        PanelsTests.AssertColourGridFits(dialog, picker, scaling, $"export 1366x768-{scaling * 100:0} {language}", output);
+        return Task.CompletedTask;
+    });
+
     private static void WithExport(string variant, string language, Func<MainWindow, ExportWindow, ProjectWorld, Task> body) =>
         WithExport(variant, language, _ => { }, body);
 

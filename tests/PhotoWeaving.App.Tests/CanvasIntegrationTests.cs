@@ -228,6 +228,40 @@ public class CanvasIntegrationTests
         Assert.True(remove.IsEffectivelyEnabled);
     });
 
+    /// <summary>
+    /// In the smallest window with four photos carrying warnings, the full set list (four sets and Ribbons) scrolls inside
+    /// itself with a visible scroll bar, and both remove buttons stay in the window.
+    /// </summary>
+    [Fact]
+    public void A_scrolling_set_list_shows_its_scroll_bar_and_both_remove_buttons() => World.Run(async world =>
+    {
+        var window = world.Open("pl");
+        LayoutTests.ShowOn(window, "min");
+        await world.ImportAsync(Enumerable.Range(1, 4).Select(i => world.WriteImage($"zdjecie-{i}.png", (byte)(60 * i), 90, 200)).ToArray());
+        await world.UntilProxies(4);
+        var p = world.Vm.Project;
+        while (ProjectEdits.CanAddStripSet(p)) p = ProjectEdits.AddStripSet(p, out _);
+        p = ProjectEdits.AddBezierStrip(p, StripSet.DefaultWidth, p.Sources[0].Id, out _);
+        Assert.True(world.Vm.ApplyEdit(p));
+        foreach (var item in world.Vm.Sources.Items) item.Warning = SourceWarning.ChangedSinceSave;
+        world.Settle();
+
+        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        var setScroll = setList.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.Equal(ProjectLimits.MaxStripSets + 1, window.Panels!.Sets.Items.Count);
+        Assert.True(setScroll.Extent.Height > setScroll.Viewport.Height + 1,
+            $"The set list does not scroll ({setScroll.Extent.Height:0.#} of {setScroll.Viewport.Height:0.#} DIP)");
+        Assert.Empty(PanelsTests.ListProblems(window, "SetList"));
+        Assert.Empty(PanelsTests.ListProblems(window, "SourceList"));
+        foreach (var name in new[] { "RemoveSourceButton", "RemoveSetButton" })
+        {
+            var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+            var bottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window)!.Value.Y;
+            Assert.True(remove.IsEffectivelyVisible && remove.Bounds.Height >= 1, $"{name} is hidden");
+            Assert.True(bottom <= window.ClientSize.Height + 0.5, $"{name} ends at {bottom:0.#}, below the window");
+        }
+    });
+
     /// <summary>Rows of both lists are announced by their text, not by the name of their view model class.</summary>
     [Fact]
     public void List_rows_are_named_by_their_text() => World.Run(async world =>

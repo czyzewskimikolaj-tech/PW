@@ -292,6 +292,21 @@ public sealed class BrushToolTests
             Assert.True(window.BrushToolButton.IsChecked);
             Assert.True(section.IsEffectivelyVisible);
             Assert.Equal(BrushMode.Up, window.Panels!.Overrides.Mode);
+            // The section names the set the tool edits; without a selected row it says how the stroke picks one.
+            var setText = section.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetText");
+            var setHint = section.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetHint");
+            var prior = window.Panels.Sets.SelectedItem;
+            window.Panels.Sets.SelectedItem = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Localizer.Instance["Brush_ActiveSetNone"], setText.Text);
+            Assert.True(setHint.IsEffectivelyVisible);
+            var firstSet = window.Panels.Sets.Items[0];
+            window.Panels.Sets.SelectedItem = firstSet;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Brush_ActiveSet"], firstSet.Title), setText.Text);
+            Assert.False(setHint.IsEffectivelyVisible);
+            window.Panels.Sets.SelectedItem = prior;
+            Dispatcher.UIThread.RunJobs();
             window.KeyPress(MainWindow.BrushModeKey, RawInputModifiers.None, PhysicalKey.X, "x");
             Assert.Equal(BrushMode.Down, window.Panels.Overrides.Mode);
             Localizer.Instance.SetCulture(Localizer.Polish);
@@ -299,6 +314,8 @@ public sealed class BrushToolTests
             Assert.Equal(Text("Tool_Brush_Tip", Localizer.Polish), ToolTip.GetTip(window.BrushToolButton) as string);
             Assert.Equal(string.Format(Localizer.Polish, Text("Overrides_Count", Localizer.Polish), 0), window.Panels.Overrides.CountText);
             Assert.Empty(PanelsTests.UnresolvedKeys(window));
+            Assert.Equal(window.Panels.BrushSetText, setText.Text);
+            Assert.StartsWith(Text("Brush_ActiveSetNone", Localizer.Polish).Split(':')[0], setText.Text);
 
             Click(window, centre);
             Assert.NotEqual(before, WeaveOrder.Relation(w.Vm.Project, pair).Top);

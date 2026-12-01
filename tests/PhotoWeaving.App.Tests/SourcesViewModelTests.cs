@@ -264,12 +264,18 @@ public sealed class SourcesViewModelTests
         var tall = w.WriteImage("tall.png", 200, 300, 40, 40, 200);
         await w.ImportAsync(wide, tall);
         Assert.All(w.Sources.Items.Where(i => w.Sources.GetProxy(i.Id) is null), i => Assert.Null(i.Thumbnail));
-        // The first thumbnail made from the proxy is kept through the later snapshots of the same proxy (Loading → Ready).
-        await UiAsync.Until(() => w.Sources.Items[0].Thumbnail is not null, "first thumbnail");
-        var first = w.Sources.Items[0].Thumbnail!;
         await w.UntilReady(2);
-        Assert.Same(first, w.Sources.Items[0].Thumbnail);
+        // A fresh snapshot of the same proxy keeps the thumbnail; a different proxy replaces and releases it.
+        var item = w.Sources.Items[0];
+        var proxy = w.Sources.GetProxy(item.Id)!;
+        var first = item.Thumbnail!;
+        item.ShowThumbnailOf(proxy);
+        Assert.Same(first, item.Thumbnail);
         Assert.False(first.IsDisposed);
+        item.ShowThumbnailOf(w.Sources.GetProxy(w.Sources.Items[1].Id));
+        Assert.NotSame(first, item.Thumbnail);
+        Assert.True(first.IsDisposed);
+        item.ShowThumbnailOf(proxy);
 
         var (a, b) = (w.Sources.Items[0].Thumbnail!, w.Sources.Items[1].Thumbnail!);
         Assert.Equal((32, 20), (a.Width, a.Height));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using PhotoWeaving.App.Localization;
 using PhotoWeaving.Core.Model;
@@ -138,6 +139,20 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
     /// <summary>Selected regular set, or null (canvas or Bézier strips shown); for the canvas tools.</summary>
     public StripSetId? SelectedSetId => Sets.SelectedItem?.Id;
 
+    /// <summary>Set the Weave tool edits: the selected row; without one the stroke takes the set it starts on.</summary>
+    public string BrushSetText => Sets.SelectedItem is { } item
+        ? string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Brush_ActiveSet"], item.Title)
+        : Localizer.Instance["Brush_ActiveSetNone"];
+
+    /// <summary>A row is selected, so the Weave tool has its set before the stroke starts.</summary>
+    public bool HasBrushSet => Sets.SelectedItem is not null;
+
+    private void RaiseBrushSet()
+    {
+        OnPropertyChanged(nameof(BrushSetText));
+        OnPropertyChanged(nameof(HasBrushSet));
+    }
+
     /// <summary>Strip selected in the single Bézier strip list while that list is shown, or null; for the Curve tool.</summary>
     public BezierStripId? SelectedBezierStripId => ReferenceEquals(_content, _bezierInspector) ? _bezierInspector?.SelectedItem?.Id : null;
 
@@ -218,6 +233,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SelectedSetId));
             OnPropertyChanged(nameof(SelectedSourceId));
             OnPropertyChanged(nameof(SelectedBezierStripId));
+            RaiseBrushSet();
             return;
         }
         if (_project.Sources.SelectedItem is { } source && _project.Project.Sources.Any(s => s.Id == source.Id))
@@ -228,6 +244,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SelectedSetId));
             OnPropertyChanged(nameof(SelectedSourceId));
             OnPropertyChanged(nameof(SelectedBezierStripId));
+            RaiseBrushSet();
             return;
         }
         switch (Sets.SelectedItem)
@@ -251,6 +268,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectedSetId));
         OnPropertyChanged(nameof(SelectedSourceId));
         OnPropertyChanged(nameof(SelectedBezierStripId));
+        RaiseBrushSet();
     }
 
     private void OnBezierInspectorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -265,6 +283,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShadowOnTip));
         Sets.Sync();
         if (e.Replaced) Sets.SelectedItem = null;
+        RaiseBrushSet();
         if (_setInspector is { Exists: false }) _setInspector = null;
         if (_sourceInspector is { Exists: false }) _sourceInspector = null;
         switch (Content)
@@ -294,6 +313,7 @@ public sealed class PanelsViewModel : ObservableObject, IDisposable
         });
         OnPropertyChanged(nameof(ShadowOnTip));
         Sets.RefreshTexts();
+        RaiseBrushSet();
         _setInspector?.RefreshTexts();
         _bezierInspector?.RefreshTexts();
         _sourceInspector?.RefreshTexts();

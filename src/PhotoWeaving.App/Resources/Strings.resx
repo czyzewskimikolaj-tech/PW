@@ -140,12 +140,12 @@
   <data name="Source_State_Failed" xml:space="preserve"><value>Cannot read</value></data>
   <data name="Source_State_Missing" xml:space="preserve"><value>File missing</value></data>
   <data name="Source_Detail_Missing" xml:space="preserve"><value>The file is not at its saved location. Locate it to continue.</value></data>
-  <data name="Source_Detail_ProxyInMemory" xml:space="preserve"><value>The proxy is kept in memory because the cache cannot store it.</value></data>
-  <data name="Source_ProxyOnly_CacheLimit" xml:space="preserve"><value>The pyramid does not fit in the cache limit ({0} missing).</value></data>
-  <data name="Source_ProxyOnly_DiskSpace" xml:space="preserve"><value>Not enough disk space for the pyramid ({0} missing).</value></data>
+  <data name="Source_Detail_ProxyInMemory" xml:space="preserve"><value>The preview is kept in memory because the cache cannot store it.</value></data>
+  <data name="Source_ProxyOnly_CacheLimit" xml:space="preserve"><value>The full-resolution copy does not fit in the cache limit ({0} missing).</value></data>
+  <data name="Source_ProxyOnly_DiskSpace" xml:space="preserve"><value>Not enough disk space for the full-resolution copy ({0} missing).</value></data>
   <data name="Source_ProxyOnly_CacheUnavailable" xml:space="preserve"><value>The cache folder cannot be used.</value></data>
   <data name="Source_ProxyOnly_SourceUnreadable" xml:space="preserve"><value>The file could not be read at full resolution.</value></data>
-  <data name="Source_ProxyOnly_Damaged" xml:space="preserve"><value>The pyramid was damaged repeatedly and is not rebuilt in this session.</value></data>
+  <data name="Source_ProxyOnly_Damaged" xml:space="preserve"><value>The full-resolution copy was damaged repeatedly and is not rebuilt in this session.</value></data>
   <data name="Source_Warning_Changed" xml:space="preserve"><value>The file changed since the project was saved; the preview was rebuilt.</value></data>
   <data name="Source_Warning_RelinkedDifferent" xml:space="preserve"><value>The chosen file differs from the one saved in the project.</value></data>
   <data name="Source_Relink" xml:space="preserve"><value>Locate…</value></data>
@@ -230,6 +230,7 @@
   <data name="Sets_MoveDown_Tip" xml:space="preserve"><value>Move down. The order of the sets is their priority: it decides ties in the weave order.</value></data>
   <data name="Sets_Rename" xml:space="preserve"><value>Set name</value></data>
   <data name="Sets_RenameTip" xml:space="preserve"><value>Rename the set (F2)</value></data>
+  <data name="Sets_RenameItem" xml:space="preserve"><value>Rename set “{0}” (F2)</value></data>
   <data name="Sets_LimitReached" xml:space="preserve"><value>A project has at most {0} strip sets. Ribbons do not count.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Set {0}</value></data>
   <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}° · {2}</value></data>
@@ -283,6 +284,7 @@
   <data name="Background_Color" xml:space="preserve"><value>Background colour</value></data>
   <data name="Background_Transparent" xml:space="preserve"><value>Transparency</value></data>
   <data name="Background_ColorValue" xml:space="preserve"><value>Colour</value></data>
+  <data name="Background_Pick" xml:space="preserve"><value>Choose a preset colour</value></data>
   <data name="Background_Shared" xml:space="preserve"><value>Shared by the whole project: gaps and uncovered canvas.</value></data>
   <data name="Background_Error_Color" xml:space="preserve"><value>Enter the colour as #RRGGBB, e.g. #FFFFFF.</value></data>
   <data name="Bezier_Hint" xml:space="preserve"><value>Curves are drawn and edited on the canvas with the Curve tool (P). The list shows the top ribbon first.</value></data>
@@ -352,10 +354,14 @@
   <data name="Curve_Blocked_TurnsBack" xml:space="preserve"><value>The guide cannot turn back against the set direction; the point stops at the last allowed place.</value></data>
   <data name="Curve_Error_MinNodes" xml:space="preserve"><value>A curve needs at least 2 nodes.</value></data>
   <data name="Tool_Brush_Tip" xml:space="preserve"><value>Weave (B). Click a crossing to flip it; drag to paint over or under (X swaps) for the selected set, or for the set where the stroke starts.</value></data>
-  <data name="Brush_Title" xml:space="preserve"><value>Brush: over/under</value></data>
-  <data name="Brush_Mode" xml:space="preserve"><value>Mode (X)</value></data>
-  <data name="Brush_Up" xml:space="preserve"><value>Over</value></data>
-  <data name="Brush_Down" xml:space="preserve"><value>Under</value></data>
+  <data name="Brush_Title" xml:space="preserve"><value>Weave</value></data>
+  <data name="Brush_ActiveSet" xml:space="preserve"><value>Active set: {0}</value></data>
+  <data name="Brush_ActiveSetNone" xml:space="preserve"><value>Active set: none</value></data>
+  <data name="Brush_ActiveSetHint" xml:space="preserve"><value>Select a set on the left or start the stroke on a strip.</value></data>
+  <data name="Brush_Instruction" xml:space="preserve"><value>Click a crossing to flip it; drag to paint.</value></data>
+  <data name="Brush_Mode" xml:space="preserve"><value>Paint mode; X switches</value></data>
+  <data name="Brush_Up" xml:space="preserve"><value>On top</value></data>
+  <data name="Brush_Down" xml:space="preserve"><value>Underneath (X)</value></data>
   <data name="Brush_Radius" xml:space="preserve"><value>Radius</value></data>
   <data name="Overrides_Count" xml:space="preserve"><value>Overrides: {0}</value></data>
   <data name="Overrides_Clear" xml:space="preserve"><value>Clear all</value></data>

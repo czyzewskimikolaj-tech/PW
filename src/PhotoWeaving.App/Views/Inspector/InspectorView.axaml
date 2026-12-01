@@ -74,28 +74,35 @@
                VerticalAlignment="Top" Fill="{DynamicResource Pw.Brush.Accent}" IsHitTestVisible="False"
                IsVisible="{Binding IsShadowOn}" />
     </Grid>
-    <!-- Brush tool: mode, radius, number of overrides and clearing them; only while the Brush is active. -->
-    <StackPanel x:Name="BrushSection" DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8" IsVisible="{Binding Overrides.IsShown}">
-      <TextBlock Classes="section" Text="{l:Tr Brush_Title}" />
-      <Grid ColumnDefinitions="92,*,*">
-        <TextBlock Classes="label" Text="{l:Tr Brush_Mode}" />
-        <RadioButton x:Name="BrushUpButton" Grid.Column="1" GroupName="BrushMode" Content="{l:Tr Brush_Up}"
-                     IsChecked="{Binding Overrides.IsUp}" AutomationProperties.Name="{l:Tr Brush_Up}" />
-        <RadioButton x:Name="BrushDownButton" Grid.Column="2" GroupName="BrushMode" Content="{l:Tr Brush_Down}"
-                     IsChecked="{Binding Overrides.IsDown}" AutomationProperties.Name="{l:Tr Brush_Down}" />
+    <!-- Weave tool: number of overrides and clearing them beside the title, the set it edits, mode, how to use it and the
+         radius; only while the tool is active. Kept short so the set fields below fit on 1366×768 without scrolling. -->
+    <StackPanel x:Name="BrushSection" DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,8" IsVisible="{Binding Overrides.IsShown}">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Classes="section" Text="{l:Tr Brush_Title}" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="OverridesCountText" Grid.Column="1" Classes="caption" Text="{Binding Overrides.CountText}"
+                   VerticalAlignment="Bottom" Margin="6,0,6,4" />
+        <Button x:Name="ClearOverridesButton" Grid.Column="2" Content="{l:Tr Overrides_Clear}" VerticalAlignment="Bottom"
+                Command="{Binding Overrides.ClearCommand}" />
       </Grid>
+      <TextBlock x:Name="BrushSetText" Text="{Binding BrushSetText}" TextWrapping="Wrap"
+                 ToolTip.Tip="{l:Tr Brush_ActiveSetHint}" />
+      <TextBlock x:Name="BrushSetHint" Classes="caption" Text="{l:Tr Brush_ActiveSetHint}" TextWrapping="Wrap"
+                 IsVisible="{Binding !HasBrushSet}" />
+      <Grid ColumnDefinitions="*,*">
+        <RadioButton x:Name="BrushUpButton" GroupName="BrushMode" Content="{l:Tr Brush_Up}"
+                     IsChecked="{Binding Overrides.IsUp}" AutomationProperties.Name="{l:Tr Brush_Up}"
+                     ToolTip.Tip="{l:Tr Brush_Mode}" />
+        <RadioButton x:Name="BrushDownButton" Grid.Column="1" GroupName="BrushMode" Content="{l:Tr Brush_Down}"
+                     IsChecked="{Binding Overrides.IsDown}" AutomationProperties.Name="{l:Tr Brush_Down}"
+                     ToolTip.Tip="{l:Tr Brush_Mode}" />
+      </Grid>
+      <TextBlock x:Name="BrushInstruction" Classes="caption" Text="{l:Tr Brush_Instruction}" TextWrapping="Wrap" />
       <Grid ColumnDefinitions="92,*,32">
         <TextBlock Classes="label" Text="{l:Tr Brush_Radius}" />
         <Slider x:Name="BrushRadiusSlider" Grid.Column="1" Minimum="{x:Static vm:OverridesViewModel.MinRadiusDip}" Maximum="{x:Static vm:OverridesViewModel.MaxRadiusDip}" Value="{Binding Overrides.RadiusDip}"
                 AutomationProperties.Name="{l:Tr Brush_Radius}" />
         <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Overrides.RadiusText}" VerticalAlignment="Center"
                    HorizontalAlignment="Right" />
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock x:Name="OverridesCountText" Classes="caption" Text="{Binding Overrides.CountText}" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
-        <Button x:Name="ClearOverridesButton" Grid.Column="1" Content="{l:Tr Overrides_Clear}"
-                Command="{Binding Overrides.ClearCommand}" />
       </Grid>
     </StackPanel>
     <TextBlock x:Name="ErrorText" DockPanel.Dock="Top" Classes="caption error" TextWrapping="Wrap" Margin="0,0,0,4"

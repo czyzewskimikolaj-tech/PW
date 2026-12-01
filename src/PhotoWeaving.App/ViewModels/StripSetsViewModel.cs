@@ -180,7 +180,9 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
         get => _title;
         private set
         {
-            if (SetField(ref _title, value)) OnPropertyChanged(nameof(AccessibleName));
+            if (!SetField(ref _title, value)) return;
+            OnPropertyChanged(nameof(AccessibleName));
+            OnPropertyChanged(nameof(RenameName));
         }
     }
 
@@ -199,6 +201,9 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
 
     /// <summary>Name read by screen readers: the row text.</summary>
     public string AccessibleName => Detail.Length == 0 ? Title : Title + Localizer.Instance["List_Separator"] + Detail;
+
+    /// <summary>Name read by screen readers for the row's rename button: it names the set.</summary>
+    public string RenameName => string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_RenameItem"], Title);
 
     /// <summary>Name typed in the row editor.</summary>
     public string EditText
@@ -223,6 +228,7 @@ public sealed class StripSetItemViewModel(StripSetId id) : ObservableObject
     {
         var p = editor.Project;
         Title = editor.SetTitle(Id);
+        OnPropertyChanged(nameof(RenameName));
         if (IsBezierGroup)
         {
             Detail = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_BezierDetail"], p.BezierStrips.Count);

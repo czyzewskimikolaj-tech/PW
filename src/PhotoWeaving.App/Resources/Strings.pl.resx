@@ -139,12 +139,12 @@
   <data name="Source_State_Failed" xml:space="preserve"><value>Błąd odczytu</value></data>
   <data name="Source_State_Missing" xml:space="preserve"><value>Brak pliku</value></data>
   <data name="Source_Detail_Missing" xml:space="preserve"><value>Pliku nie ma w zapisanym miejscu. Wskaż go, aby kontynuować.</value></data>
-  <data name="Source_Detail_ProxyInMemory" xml:space="preserve"><value>Proxy jest w pamięci, bo cache nie może go zapisać.</value></data>
-  <data name="Source_ProxyOnly_CacheLimit" xml:space="preserve"><value>Piramida nie mieści się w limicie cache (brakuje {0}).</value></data>
-  <data name="Source_ProxyOnly_DiskSpace" xml:space="preserve"><value>Za mało miejsca na dysku na piramidę (brakuje {0}).</value></data>
+  <data name="Source_Detail_ProxyInMemory" xml:space="preserve"><value>Podgląd jest w pamięci, bo cache nie może go zapisać.</value></data>
+  <data name="Source_ProxyOnly_CacheLimit" xml:space="preserve"><value>Kopia w pełnej rozdzielczości nie mieści się w limicie cache (brakuje {0}).</value></data>
+  <data name="Source_ProxyOnly_DiskSpace" xml:space="preserve"><value>Za mało miejsca na dysku na kopię w pełnej rozdzielczości (brakuje {0}).</value></data>
   <data name="Source_ProxyOnly_CacheUnavailable" xml:space="preserve"><value>Nie można użyć folderu cache.</value></data>
   <data name="Source_ProxyOnly_SourceUnreadable" xml:space="preserve"><value>Nie udało się odczytać pliku w pełnej rozdzielczości.</value></data>
-  <data name="Source_ProxyOnly_Damaged" xml:space="preserve"><value>Piramida była wielokrotnie uszkodzona; w tej sesji nie jest budowana ponownie.</value></data>
+  <data name="Source_ProxyOnly_Damaged" xml:space="preserve"><value>Kopia w pełnej rozdzielczości była wielokrotnie uszkodzona; w tej sesji nie jest tworzona ponownie.</value></data>
   <data name="Source_Warning_Changed" xml:space="preserve"><value>Plik zmienił się od zapisu projektu; podgląd przebudowano.</value></data>
   <data name="Source_Warning_RelinkedDifferent" xml:space="preserve"><value>Wskazany plik różni się od zapisanego w projekcie.</value></data>
   <data name="Source_Relink" xml:space="preserve"><value>Wskaż plik…</value></data>
@@ -229,6 +229,7 @@
   <data name="Sets_MoveDown_Tip" xml:space="preserve"><value>Niżej na liście. Kolejność zestawów to ich priorytet: rozstrzyga remisy w kolejności splotu.</value></data>
   <data name="Sets_Rename" xml:space="preserve"><value>Nazwa zestawu</value></data>
   <data name="Sets_RenameTip" xml:space="preserve"><value>Zmień nazwę zestawu (F2)</value></data>
+  <data name="Sets_RenameItem" xml:space="preserve"><value>Zmień nazwę zestawu „{0}” (F2)</value></data>
   <data name="Sets_LimitReached" xml:space="preserve"><value>Projekt ma najwyżej {0} zestawy pasków. Wstążki się nie liczą.</value></data>
   <data name="Sets_ItemTitle" xml:space="preserve"><value>Zestaw {0}</value></data>
   <data name="Sets_ItemDetail" xml:space="preserve"><value>{0}, {1:0.#}° · {2}</value></data>
@@ -282,6 +283,7 @@
   <data name="Background_Color" xml:space="preserve"><value>Kolor tła</value></data>
   <data name="Background_Transparent" xml:space="preserve"><value>Przezroczystość</value></data>
   <data name="Background_ColorValue" xml:space="preserve"><value>Kolor</value></data>
+  <data name="Background_Pick" xml:space="preserve"><value>Wybierz gotowy kolor</value></data>
   <data name="Background_Shared" xml:space="preserve"><value>Wspólne dla całego projektu: szczeliny i odkryte płótno.</value></data>
   <data name="Background_Error_Color" xml:space="preserve"><value>Wpisz kolor jako #RRGGBB, np. #FFFFFF.</value></data>
   <data name="Bezier_Hint" xml:space="preserve"><value>Krzywe rysuje się na płótnie narzędziem Krzywa (P). Na liście najwyższa wstążka jest pierwsza.</value></data>
@@ -351,10 +353,14 @@
   <data name="Curve_Blocked_TurnsBack" xml:space="preserve"><value>Prowadnica nie może zawrócić względem kierunku zestawu; punkt zatrzymuje się w ostatnim dozwolonym miejscu.</value></data>
   <data name="Curve_Error_MinNodes" xml:space="preserve"><value>Krzywa musi mieć co najmniej 2 węzły.</value></data>
   <data name="Tool_Brush_Tip" xml:space="preserve"><value>Przeplot (B). Kliknięcie w skrzyżowanie je odwraca; przeciągnięcie maluje „góra” albo „dół” (X przełącza) dla zaznaczonego zestawu albo zestawu, od którego zaczyna się pociągnięcie.</value></data>
-  <data name="Brush_Title" xml:space="preserve"><value>Pędzel: góra/dół</value></data>
-  <data name="Brush_Mode" xml:space="preserve"><value>Tryb (X)</value></data>
-  <data name="Brush_Up" xml:space="preserve"><value>Góra</value></data>
-  <data name="Brush_Down" xml:space="preserve"><value>Dół</value></data>
+  <data name="Brush_Title" xml:space="preserve"><value>Przeplot</value></data>
+  <data name="Brush_ActiveSet" xml:space="preserve"><value>Aktywny zestaw: {0}</value></data>
+  <data name="Brush_ActiveSetNone" xml:space="preserve"><value>Aktywny zestaw: brak</value></data>
+  <data name="Brush_ActiveSetHint" xml:space="preserve"><value>Zaznacz zestaw po lewej lub zacznij ruch na pasku.</value></data>
+  <data name="Brush_Instruction" xml:space="preserve"><value>Klik odwraca, przeciąganie maluje.</value></data>
+  <data name="Brush_Mode" xml:space="preserve"><value>Tryb malowania; X przełącza</value></data>
+  <data name="Brush_Up" xml:space="preserve"><value>Na wierzch</value></data>
+  <data name="Brush_Down" xml:space="preserve"><value>Pod spód (X)</value></data>
   <data name="Brush_Radius" xml:space="preserve"><value>Promień</value></data>
   <data name="Overrides_Count" xml:space="preserve"><value>Poprawki: {0}</value></data>
   <data name="Overrides_Clear" xml:space="preserve"><value>Wyczyść</value></data>

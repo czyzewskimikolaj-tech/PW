@@ -2,12 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:PhotoWeaving.App.Localization"
              xmlns:vm="using:PhotoWeaving.App.ViewModels"
+             xmlns:i="using:PhotoWeaving.App.Views.Inspector"
              x:Class="PhotoWeaving.App.Views.Inspector.StripSetInspectorView"
              x:DataType="vm:StripSetInspectorViewModel">
   <!-- Parameters of a regular set: what is woven and how first (photo or alternating photos, geometry, weave with other
        sets), then the optional gap and shadow. -->
   <StackPanel x:Name="SetInspectorRoot" Spacing="4" Grid.IsSharedSizeScope="True">
-    <TextBlock Classes="section" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+    <TextBlock x:Name="SetInspectorTitle" Classes="section" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+               ToolTip.Tip="{Binding Title}" />
     <!-- The two choice rows share a label column sized to their labels: a fixed column would trim the longest kind name. -->
     <Grid>
       <Grid.ColumnDefinitions>
@@ -87,17 +89,17 @@
     <StackPanel x:Name="GapDetails" Spacing="4" IsVisible="{Binding GapEnabled}">
       <ContentControl x:Name="GapWidthField" Content="{Binding GapWidth}" />
       <!-- The background is the project one: the row opens it on the canvas tab. -->
-      <Grid x:Name="GapBackgroundRow" ColumnDefinitions="92,*">
+      <Grid x:Name="GapBackgroundRow" ColumnDefinitions="92,Auto,*">
         <TextBlock Classes="label" Text="{l:Tr Set_GapBackground}" />
-        <Button x:Name="GapBackgroundButton" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+        <i:ColorSwatchPicker x:Name="GapBackgroundSwatch" Grid.Column="1" Margin="0,0,4,0" ColorHex="{Binding Background.ColorHex}"
+                             IsVisible="{Binding Background.IsColor}" />
+        <Button x:Name="GapBackgroundButton" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Padding="6,0" Command="{Binding ShowBackgroundSettingsCommand}" ToolTip.Tip="{l:Tr Set_GapBackgroundHint}"
                 AutomationProperties.Name="{l:Tr Set_GapBackgroundName}">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <Border Width="16" Height="16" Margin="0,0,6,0" CornerRadius="3" Background="{Binding Background.Swatch}"
-                    BorderBrush="{DynamicResource Pw.Brush.BorderStrong}" BorderThickness="1" IsVisible="{Binding Background.IsColor}" />
-            <TextBlock x:Name="GapBackgroundText" Grid.Column="1" Text="{Binding Background.Summary}" VerticalAlignment="Center"
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="GapBackgroundText" Text="{Binding Background.Summary}" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
-            <PathIcon Grid.Column="2" Width="10" Height="10" Margin="4,0,0,0" Data="{StaticResource Pw.Icon.ChevronRight}" />
+            <PathIcon Grid.Column="1" Width="10" Height="10" Margin="4,0,0,0" Data="{StaticResource Pw.Icon.ChevronRight}" />
           </Grid>
         </Button>
       </Grid>

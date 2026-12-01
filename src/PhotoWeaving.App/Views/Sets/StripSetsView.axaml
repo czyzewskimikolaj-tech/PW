@@ -46,29 +46,33 @@
           <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
           <Setter Property="ToolTip.Tip" Value="{Binding AccessibleName}" />
         </Style>
-        <!-- The rename button keeps its place in every row and shows on the hovered or selected row. -->
+        <!-- The rename button keeps its place in every row and shows on the hovered or selected row; while hidden it
+             lets clicks through to the row. -->
         <Style Selector="ListBoxItem Button.rename">
           <Setter Property="Opacity" Value="0" />
+          <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Style Selector="ListBoxItem:pointerover Button.rename, ListBoxItem:selected Button.rename">
           <Setter Property="Opacity" Value="1" />
+          <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
       </ListBox.Styles>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:StripSetItemViewModel">
           <!-- The rename button sits on the title line without making it taller (negative vertical margin); the detail
                line (type, angle, photos) spans the whole row and is shortened with an ellipsis, the whole row text is in
-               the row tooltip. -->
+               the row tooltip. The name has its own tooltip with the whole name, which a long name without spaces
+               needs when it is shortened. -->
           <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}"
-                       VerticalAlignment="Center" />
+            <TextBlock x:Name="SetNameText" Text="{Binding Title}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}"
+                       VerticalAlignment="Center" ToolTip.Tip="{Binding Title}" />
             <TextBox x:Name="NameBox" Text="{Binding EditText}" MaxLength="{Binding MaxNameLength}"
                      IsVisible="{Binding IsEditing}" AutomationProperties.Name="{l:Tr Sets_Rename}"
                      LostFocus="OnNameLostFocus"
                      PropertyChanged="OnNamePropertyChanged" />
             <Button x:Name="RenameSetButton" Grid.Column="1" Classes="icon rename" Margin="4,-3,0,-3"
                     VerticalAlignment="Center" IsTabStop="False" IsVisible="{Binding CanRename}" Click="OnRenameClick"
-                    ToolTip.Tip="{l:Tr Sets_RenameTip}" AutomationProperties.Name="{l:Tr Sets_RenameTip}">
+                    ToolTip.Tip="{l:Tr Sets_RenameTip}" AutomationProperties.Name="{Binding RenameName}">
               <PathIcon Data="{StaticResource Pw.Icon.Pencil}" />
             </Button>
             <TextBlock x:Name="SetDetailText" Grid.Row="1" Grid.ColumnSpan="2" Classes="caption" Text="{Binding Detail}"

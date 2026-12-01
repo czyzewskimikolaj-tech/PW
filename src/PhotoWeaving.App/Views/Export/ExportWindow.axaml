@@ -3,6 +3,7 @@
         xmlns:l="using:PhotoWeaving.App.Localization"
         xmlns:vm="using:PhotoWeaving.App.ViewModels"
         xmlns:ex="using:PhotoWeaving.App.Views.Export"
+        xmlns:i="using:PhotoWeaving.App.Views.Inspector"
         x:Class="PhotoWeaving.App.Views.Export.ExportWindow"
         x:DataType="vm:ExportViewModel"
         Title="{l:Tr Export_Window_Title}"
@@ -107,7 +108,7 @@
         <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr Export_Column_Format}" />
         <TextBlock Grid.Column="3" Classes="caption" Text="{l:Tr Export_Column_Profile}" />
         <TextBlock Grid.Column="4" Classes="caption" Text="{l:Tr Export_Column_Quality}" />
-        <TextBlock Grid.Column="5" Grid.ColumnSpan="2" Classes="caption" Text="{l:Tr Export_Column_Background}" />
+        <TextBlock Grid.Column="5" Grid.ColumnSpan="3" Classes="caption" Text="{l:Tr Export_Column_Background}" />
       </Grid>
       <ScrollViewer x:Name="ExportTargetsScroll" HorizontalScrollBarVisibility="Disabled" Padding="0,0,14,0">
         <ItemsControl x:Name="ExportTargetsList" ItemsSource="{Binding Targets}">
@@ -161,6 +162,8 @@
                   <TextBox Grid.Column="6" Text="{Binding BackgroundHex, UpdateSourceTrigger=LostFocus}"
                            IsEnabled="{Binding HasBackground}"
                            AutomationProperties.Name="{l:Tr Export_BackgroundColor}" ToolTip.Tip="{l:Tr Export_BackgroundColor}" />
+                  <i:ColorSwatchPicker Grid.Column="7" HorizontalAlignment="Left" ColorHex="{Binding BackgroundHex}"
+                                       IsEnabled="{Binding HasBackground}" />
                   <Button Grid.Column="8" Content="{l:Tr Export_Remove}"
                           Command="{Binding $parent[ItemsControl].((vm:ExportViewModel)DataContext).RemoveTargetCommand}"
                           CommandParameter="{Binding}" />
