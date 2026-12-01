@@ -126,6 +126,7 @@
   <data name="Sources_Add" xml:space="preserve"><value>Dodaj zdjęcia…</value></data>
   <data name="Sources_Add_Tip" xml:space="preserve"><value>Importuj obrazy JPEG, PNG, WebP lub TIFF (najwyżej 4 zdjęcia)</value></data>
   <data name="Sources_Remove" xml:space="preserve"><value>Usuń</value></data>
+  <data name="Sources_RemoveName" xml:space="preserve"><value>Usuń zdjęcie</value></data>
   <data name="Sources_Empty" xml:space="preserve"><value>Brak zdjęć. Dodaj 1–4 zdjęcia.</value></data>
   <data name="Sources_LimitReached" xml:space="preserve"><value>Projekt ma 4 zdjęcia, czyli najwięcej. Usuń jedno, aby dodać inne.</value></data>
   <data name="Sources_LimitSkipped" xml:space="preserve"><value>Projekt może mieć najwyżej {0} zdjęcia; pominięte pliki: {1}.</value></data>
@@ -221,6 +222,7 @@
   <data name="Sets_Add" xml:space="preserve"><value>Dodaj</value></data>
   <data name="Sets_Add_Tip" xml:space="preserve"><value>Dodaj zestaw prostych pasków (najwyżej 4 zestawy)</value></data>
   <data name="Sets_Remove" xml:space="preserve"><value>Usuń</value></data>
+  <data name="Sets_RemoveName" xml:space="preserve"><value>Usuń zestaw</value></data>
   <data name="Sets_MoveUp" xml:space="preserve"><value>Wyżej na liście (rozstrzyga remisy w kolejności splotu)</value></data>
   <data name="Sets_MoveDown" xml:space="preserve"><value>Niżej na liście</value></data>
   <data name="Sets_Rename" xml:space="preserve"><value>Nazwa zestawu</value></data>

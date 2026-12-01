@@ -100,10 +100,23 @@
     </StackPanel>
     <TextBlock x:Name="ErrorText" DockPanel.Dock="Top" Classes="caption error" TextWrapping="Wrap" Margin="0,0,0,4"
                Text="{Binding Editor.Error}" IsVisible="{Binding Editor.HasError}" />
-    <!-- The scroll bar sits in the panel's right padding instead of over the fields. -->
+    <!-- The scroll bar stays shown while the content is taller than the panel, so the rows below the edge are discoverable.
+         It is as wide as the panel's right padding and lies over that padding, so the fields keep their width. -->
     <ScrollViewer x:Name="InspectorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                  Margin="0,0,-8,0">
+                  AllowAutoHide="False" Margin="0,0,-8,0">
+      <ScrollViewer.Resources>
+        <x:Double x:Key="ScrollBarSize">8</x:Double>
+      </ScrollViewer.Resources>
+      <ScrollViewer.Styles>
+        <Style Selector="ScrollViewer#InspectorScroll /template/ ScrollContentPresenter#PART_ContentPresenter">
+          <Setter Property="Grid.ColumnSpan" Value="2" />
+        </Style>
+      </ScrollViewer.Styles>
       <Panel Margin="0,0,8,8">
+        <!-- Lists and drop-downs inside the fields keep the usual scroll bar width. -->
+        <Panel.Resources>
+          <x:Double x:Key="ScrollBarSize">12</x:Double>
+        </Panel.Resources>
         <ContentControl x:Name="InspectorContent" Content="{Binding Content}" HorizontalContentAlignment="Stretch" />
         <ComboBox x:Name="LengthUnitBox" MinWidth="64" HorizontalAlignment="Right" VerticalAlignment="Top"
                   ItemsSource="{Binding LengthUnits}" SelectedItem="{Binding SelectedLengthUnit}" IsVisible="{Binding !IsCanvasShown}"

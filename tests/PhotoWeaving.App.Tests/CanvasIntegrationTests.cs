@@ -188,12 +188,21 @@ public class CanvasIntegrationTests
 
         foreach (var item in world.Vm.Sources.Items) item.Warning = SourceWarning.ChangedSinceSave;
         world.Settle();
-        Assert.True(list.Bounds.Height <= list.MaxHeight + 0.5, $"List {list.Bounds.Height:0.#} > {list.MaxHeight}");
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1, "Rows with warnings do not scroll inside the list");
-        Assert.True(list.Bounds.Height >= fourRows - 0.5, "The list shrank when its rows grew");
+        Assert.True(Math.Abs(list.Bounds.Height - fourRows) <= 0.5, $"The list changed height when its rows grew ({fourRows:0.#} -> {list.Bounds.Height:0.#})");
 
         var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RemoveSourceButton");
-        Assert.Equal(Localizer.Instance["Sources_Remove"], AutomationProperties.GetName(remove));
+        Assert.Equal(Localizer.Instance["Sources_RemoveName"], AutomationProperties.GetName(remove));
+        // Both remove buttons stand right under their own list, at the same distance.
+        var buttons = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().ToList();
+        var removeSet = buttons.Single(b => b.Name == "RemoveSetButton");
+        Assert.Equal(Localizer.Instance["Sets_RemoveName"], AutomationProperties.GetName(removeSet));
+        var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        double Gap(Control under, Control above) =>
+            under.TranslatePoint(default, window)!.Value.Y - above.TranslatePoint(new Point(0, above.Bounds.Height), window)!.Value.Y;
+        Assert.True(Math.Abs(Gap(remove, list) - Gap(removeSet, setList)) <= 0.5,
+            $"Remove buttons sit {Gap(remove, list):0.#} and {Gap(removeSet, setList):0.#} DIP under their lists");
+        Assert.True(Gap(remove, list) is >= 0 and <= 8, $"Remove photo sits {Gap(remove, list):0.#} DIP under the list");
         Assert.Same(world.Vm.Sources.RemoveSelectedCommand, remove.Command);
         var bottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window)!.Value.Y;
         Assert.True(bottom <= window.ClientSize.Height, $"Remove button ends at {bottom:0.#} below the window");

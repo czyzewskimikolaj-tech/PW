@@ -848,6 +848,16 @@ public sealed class PanelsTests(ITestOutputHelper output)
             Assert.True(content.Bounds.Width <= scroll.Viewport.Width + 0.5, $"{name}: content wider than the panel");
             problems.AddRange(Real(LayoutInspector.FindProblems(content, out int inner)).Select(p => $"{name} (panel): {p}"));
             output.WriteLine($"{variant} {language} {name}: right panel content {scroll.Extent.Height:0} of {scroll.Viewport.Height:0} DIP");
+            if (scroll.Extent.Height > scroll.Viewport.Height + 0.5)
+            {
+                // Content below the edge: the scroll bar is shown without hovering and lies beside the fields, not over them.
+                var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                    .Single(b => b.TemplatedParent == scroll && b.Orientation == Avalonia.Layout.Orientation.Vertical);
+                Assert.True(bar.IsEffectivelyVisible && bar.IsExpanded, $"{name}: the right panel scrolls without a visible scroll bar");
+                double barLeft = bar.TranslatePoint(default, window)!.Value.X;
+                double contentRight = content.TranslatePoint(new Point(content.Bounds.Width, 0), window)!.Value.X;
+                Assert.True(barLeft >= contentRight - 0.5, $"{name}: the scroll bar covers the fields ({barLeft:0.#} < {contentRight:0.#})");
+            }
             if (variant == "1366x768" && name is "straight" or "guide" or "brush" && content.DesiredSize.Height > scroll.Viewport.Height + 0.5)
                 problems.Add($"{name}: set inspector scrolls ({content.DesiredSize.Height:0} of {scroll.Viewport.Height:0} DIP)");
             content.IsVisible = false;

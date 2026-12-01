@@ -24,7 +24,8 @@
               ToolTip.Tip="{l:Tr Sets_MoveDown}" AutomationProperties.Name="{l:Tr Sets_MoveDown}">
         <PathIcon Data="{StaticResource Pw.Icon.ChevronDown}" />
       </Button>
-      <Button x:Name="RemoveSetButton" Content="{l:Tr Sets_Remove}" Command="{Binding RemoveCommand}" />
+      <Button x:Name="RemoveSetButton" Content="{l:Tr Sets_Remove}" Command="{Binding RemoveCommand}"
+              AutomationProperties.Name="{l:Tr Sets_RemoveName}" />
     </StackPanel>
     <ListBox x:Name="SetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="OnListDoubleTapped">
