@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
+using PhotoWeaving.App.Diagnostics;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Render.Preview;
 using PhotoWeaving.Render.Sources;
@@ -27,7 +28,8 @@ internal readonly record struct CanvasFrameInfo(double RenderScale, bool InMotio
 /// with the GPU context of Avalonia's Skia lease (raster when there is none, e.g. <c>--software</c>) and recreated when the
 /// context changes. The scene is handed over under a lock and applied on the render thread.
 /// </summary>
-internal sealed class CanvasRenderHost : IDisposable
+/// <param name="dump">Writes the first complete full-scale frame with its CPU render (diagnostics); null: off.</param>
+internal sealed class CanvasRenderHost(PreviewFrameDump? dump = null) : IDisposable
 {
     private readonly object _lock = new();
     private readonly object _drawLock = new();
@@ -65,7 +67,7 @@ internal sealed class CanvasRenderHost : IDisposable
     /// <summary>The custom draw operation of one frame.</summary>
     public ICustomDrawOperation Operation(Rect bounds, CanvasDrawRequest request) => new DrawOperation(this, bounds, request);
 
-    private void Draw(SKCanvas canvas, GRContext? gpu, CanvasDrawRequest request)
+    internal void Draw(SKCanvas canvas, GRContext? gpu, CanvasDrawRequest request)
     {
         lock (_drawLock)
         {
@@ -104,6 +106,7 @@ internal sealed class CanvasRenderHost : IDisposable
             canvas.ClipRect(SKRect.Create(view.ViewportWidth, view.ViewportHeight));
             if (project.Background.IsTransparent) DrawChecker(canvas, view, project.Canvas, request);
             var frame = renderer.Render(canvas, view, request.RenderScale);
+            dump?.Offer(renderer, frame, request.RenderScale, request.InMotion, project, sources, gpu);
             // frame time = CPU + GPU, with the compile of a new program in the frame after a complete one
             if (gpu is not null && (request.InMotion || _compileNext)) gpu.Flush(true, true);
             // complete at rest: the next frame compiles a waiting program behind the image already shown

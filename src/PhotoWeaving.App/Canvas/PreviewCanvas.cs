@@ -379,7 +379,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
 
     private void NewHost()
     {
-        var host = new CanvasRenderHost();
+        var host = new CanvasRenderHost(PreviewFrameDump.Shared);
         host.FrameRendered += info => Dispatcher.UIThread.Post(() => { if (ReferenceEquals(host, _host)) OnFrameRendered(info); });
         host.ReferenceCompleted += PostInvalidate;
         host.SetScene(_scene?.Project, _scene?.Sources ?? NoSources);

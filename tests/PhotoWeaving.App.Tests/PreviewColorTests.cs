@@ -8,7 +8,6 @@ using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Render.Preview;
 using PhotoWeaving.Render.Reference;
 using PhotoWeaving.Render.Sources;
-using PhotoWeaving.Render.Tests.Scenes;
 using Xunit.Abstractions;
 
 namespace PhotoWeaving.App.Tests;

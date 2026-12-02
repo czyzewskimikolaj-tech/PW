@@ -200,5 +200,5 @@ public partial class LocalizationTests
     [GeneratedRegex(@"""([A-Z][A-Za-z0-9]*_[A-Za-z0-9_]+)""")]
     private static partial Regex CodeKey();
 
-    private static readonly HashSet<string> NotKeys = ["PW_CANVAS_LOG"];
+    private static readonly HashSet<string> NotKeys = ["PW_CANVAS_LOG", "PW_GPU_DUMP"];
 }

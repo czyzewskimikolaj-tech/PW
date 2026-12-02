@@ -1,7 +1,7 @@
-namespace PhotoWeaving.Render.Tests.Scenes;
+namespace PhotoWeaving.Render.Reference;
 
 /// <summary>CIEDE2000 colour difference (Sharma, Wu, Dalal 2005) for the colour-match thresholds.</summary>
-internal static class ColorDifference
+public static class ColorDifference
 {
     public readonly record struct Lab(double L, double A, double B);
 
