@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -130,6 +131,48 @@ public sealed class PanelsTests(ITestOutputHelper output)
         set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Sine);
         Assert.Equal(5, ((SineGeometry)vm.Project.StripSets[0].Geometry).Frequency);
         Assert.Equal(before + 4, vm.UndoCount);
+    });
+
+    /// <summary>
+    /// The guide a set gets when it first switches to the guide type ends on the canvas at 0, 45, 90 and 135° on a
+    /// landscape and a portrait canvas; a guide the set already had comes back unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData(3000, 2000)]
+    [InlineData(2000, 3000)]
+    public void Default_guide_ends_on_the_canvas_and_a_remembered_guide_is_kept(int width, int height) => WithPanels((vm, panels) =>
+    {
+        var canvas = Core.Model.Canvas.TryCreate(width, height, vm.Project.Canvas.Dpi).Canvas!;
+        vm.ApplyEdit(p => ProjectEdits.SetCanvas(p, canvas));
+        Assert.Equal((width, height), (vm.Project.Canvas.WidthPx, vm.Project.Canvas.HeightPx));
+        double longer = Math.Max(width, height);
+        var (halfWidth, halfHeight) = (width / (2 * longer), height / (2 * longer));
+        StripSetInspectorViewModel? set = null;
+        foreach (int angle in new[] { 0, 45, 90, 135 })
+        {
+            set = AddSet(panels);
+            set.Angle.FieldValue = angle;
+            set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+            var guide = Assert.IsType<BezierGuideGeometry>(vm.Project.StripSets[^1].Geometry);
+            Assert.True(guide.IsValid);
+            var (start, end) = (guide.Path.Points[0], guide.Path.Points[^1]);
+            foreach (var point in new[] { start, end })
+            {
+                Assert.True(Math.Abs(point.X) <= halfWidth + 1e-9 && Math.Abs(point.Y) <= halfHeight + 1e-9,
+                    $"{width}x{height} at {angle}°: end ({point.X:0.####}, {point.Y:0.####}) outside ±({halfWidth:0.####}, {halfHeight:0.####})");
+            }
+            double length = Math.Sqrt(Math.Pow(end.X - start.X, 2) + Math.Pow(end.Y - start.Y, 2));
+            Assert.True(length >= 2 * Math.Min(halfWidth, halfHeight) - 1e-9, $"{width}x{height} at {angle}°: guide {length:0.####} long");
+        }
+
+        var last = vm.Project.StripSets[^1].Id;
+        var drawn = new BezierGuideGeometry(135, BezierPath.Line(new(0.4, -0.45), new(-0.4, 0.45)));
+        Assert.True(drawn.IsValid);
+        Assert.True(vm.ApplyEdit(p => ProjectEdits.SetStripSetGeometry(p, last, drawn)));
+        set!.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Straight);
+        Assert.IsType<StraightGeometry>(vm.Project.StripSets[^1].Geometry);
+        set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(drawn.Path, Assert.IsType<BezierGuideGeometry>(vm.Project.StripSets[^1].Geometry).Path);
     });
 
     [Fact]
@@ -327,9 +370,9 @@ public sealed class PanelsTests(ITestOutputHelper output)
         canvas.WidthValue = 200m;
         Assert.Equal(2000, vm.Project.Canvas.WidthPx);
 
-        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-vm2-missing.jpg")), out _));
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-panels-missing.jpg")), out _));
         Assert.True(canvas.HasUpscaleWarning);
-        Assert.Contains("pw-vm2-missing.jpg", canvas.UpscaleWarning);
+        Assert.Contains("pw-panels-missing.jpg", canvas.UpscaleWarning);
         canvas.UseSourceSizeCommand.Execute(null);
         Assert.Equal((1000, 800), (vm.Project.Canvas.WidthPx, vm.Project.Canvas.HeightPx));
     });
@@ -348,6 +391,286 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.Equal(2, vm.Project.StripSets.Count);
         Assert.Equal(3, panels.Sets.Items.Count);
         Assert.True(panels.Sets.Items[^1].IsBezierGroup);
+    });
+
+    [Fact]
+    public void Set_names_stay_when_sets_are_reordered_removed_or_undone() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        AddSet(panels);
+        string Title(int i) => panels.Sets.Items[i].Title;
+        var first = PanelEditor.DefaultSetTitle(1);
+        var second = PanelEditor.DefaultSetTitle(2);
+        Assert.Equal([first, second], new[] { Title(0), Title(1) });
+
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        panels.Sets.MoveDownCommand.Execute(null);
+        Assert.Equal([second, first], new[] { Title(0), Title(1) });
+        Assert.Equal(first, panels.Editor.SetTitle(vm.Project.StripSets[1].Id));
+
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        panels.Sets.RemoveCommand.Execute(null);
+        Assert.Equal(first, Title(0));
+        Assert.True(vm.Undo());
+        Assert.True(vm.Undo());
+        Assert.Equal([first, second], new[] { Title(0), Title(1) });
+        Assert.True(vm.Redo());
+        Assert.Equal([second, first], new[] { Title(0), Title(1) });
+    });
+
+    [Fact]
+    public void Renaming_a_set_is_one_undo_step_and_cancelled_or_unchanged_names_keep_the_previous() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var id = item.Id;
+        var undo = vm.UndoCount;
+
+        panels.Sets.BeginRename(panels.Sets.BezierItem);
+        Assert.False(panels.Sets.BezierItem.IsEditing);
+
+        panels.Sets.BeginRename(item);
+        Assert.True(item.IsEditing);
+        Assert.Equal(PanelEditor.DefaultSetTitle(1), item.EditText);
+        item.EditText = "  Tło  ";
+        panels.Sets.CommitRename(item);
+        Assert.False(item.IsEditing);
+        Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+        Assert.Equal("Tło", item.Title);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        panels.Sets.BeginRename(item);
+        item.EditText = "Tło ";
+        panels.Sets.CommitRename(item);
+        panels.Sets.BeginRename(item);
+        item.EditText = "Inna";
+        panels.Sets.CancelRename(item);
+        panels.Sets.CommitRename(item);
+        Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.Null(vm.Project.GetStripSet(id).Name);
+        Assert.Equal(PanelEditor.DefaultSetTitle(1), item.Title);
+        Assert.True(vm.Redo());
+        Assert.Equal("Tło", item.Title);
+    });
+
+    [Fact]
+    public void An_empty_or_default_name_returns_the_set_to_its_default_name() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var id = item.Id;
+        foreach (var reset in new[] { "   ", " " + PanelEditor.DefaultSetTitle(1) + " " })
+        {
+            panels.Sets.BeginRename(item);
+            item.EditText = "Tło";
+            panels.Sets.CommitRename(item);
+            Assert.Equal("Tło", vm.Project.GetStripSet(id).Name);
+            var undo = vm.UndoCount;
+
+            panels.Sets.BeginRename(item);
+            item.EditText = reset;
+            panels.Sets.CommitRename(item);
+            Assert.Null(vm.Project.GetStripSet(id).Name);
+            Assert.Equal(PanelEditor.DefaultSetTitle(1), item.Title);
+            Assert.Equal(undo + 1, vm.UndoCount);
+
+            panels.Sets.BeginRename(item);
+            item.EditText = reset;
+            panels.Sets.CommitRename(item);
+            Assert.Equal(undo + 1, vm.UndoCount);
+        }
+    });
+
+    [Fact]
+    public void A_long_name_is_cut_without_splitting_a_surrogate_pair() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var max = StripSet.MaxNameLength;
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('x', max - 1) + "\U0001F600" + "y";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('z', max - 2) + "\U0001F600" + "y";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('z', max - 2) + "\U0001F600", vm.Project.GetStripSet(item.Id).Name);
+    });
+
+    /// <summary>Selecting the single Bézier strips or an existing guide set, or turning the selected set into a guide,
+    /// picks Curve; selecting a photo in the source list picks Select; picking by hand still works.</summary>
+    [Fact]
+    public void Tools_follow_the_strips_the_guide_type_and_a_selected_photo() => WithPanels((vm, panels) =>
+    {
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-tools-a.jpg")), out _));
+        vm.ApplyEdit(p => ProjectEdits.AddSource(p, 1000, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "pw-tools-b.jpg")), out _));
+        var first = AddSet(panels);
+        var second = AddSet(panels);
+        using var tools = new CanvasToolsViewModel(vm, panels);
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+
+        second.SelectedKind = second.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+
+        panels.Sets.Select(first.Id);
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+        panels.Sets.Select(second.Id);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+
+        panels.Sets.Select(StripSetId.BezierStrips);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+        tools.Active = CanvasToolKind.Select;
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+        tools.Active = CanvasToolKind.Curve;
+
+        vm.Sources.SelectedItem = vm.Sources.Items[1];
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+        tools.Active = CanvasToolKind.Brush;
+        vm.Sources.SelectedItem = vm.Sources.Items[0];
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+    });
+
+    [Fact]
+    public void Undo_and_redo_of_the_guide_type_switch_the_tool_with_it() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var guide = AddSet(panels);
+        using var tools = new CanvasToolsViewModel(vm, panels);
+        guide.SelectedKind = guide.Kinds.Single(k => (SetKind)k.Value == SetKind.Guide);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+
+        Assert.True(vm.Undo());
+        Assert.False(tools.CanUseCurve);
+        Assert.Equal(CanvasToolKind.Select, tools.Active);
+
+        Assert.True(vm.Redo());
+        Assert.True(tools.CanUseCurve);
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+
+        tools.Active = CanvasToolKind.Brush;
+        Assert.True(vm.Undo());
+        Assert.Equal(CanvasToolKind.Brush, tools.Active);
+        Assert.True(vm.Redo());
+        Assert.Equal(CanvasToolKind.Curve, tools.Active);
+    });
+
+    // The text box cuts pasted text by UTF-16 units, so it can leave the high half of a pair within the limit.
+    [Fact]
+    public void A_name_ending_with_a_lone_high_surrogate_drops_it() => WithPanels((vm, panels) =>
+    {
+        AddSet(panels);
+        var item = panels.Sets.Items[0];
+        var max = StripSet.MaxNameLength;
+        panels.Sets.BeginRename(item);
+        item.EditText = new string('x', max - 1) + "\uD83D";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+
+        var undo = vm.UndoCount;
+        panels.Sets.BeginRename(item);
+        item.EditText = "a\uDE00b";
+        panels.Sets.CommitRename(item);
+        Assert.Equal(new string('x', max - 1), vm.Project.GetStripSet(item.Id).Name);
+        Assert.Equal(undo, vm.UndoCount);
+    });
+
+    /// <summary>F2 on the list and the pencil in a row open the same name editor as a double-click: Enter or leaving
+    /// the box applies, Esc cancels, undo and redo follow. The Ribbons row has no pencil and F2 ignores it.</summary>
+    [Fact]
+    public void F2_and_the_pencil_open_the_set_name_editor() => WithWindow("en", (window, vm, panels) =>
+    {
+        AddSet(panels);
+        AddSet(panels);
+        Settle(window);
+        var list = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+        Control Row(StripSetItemViewModel item) => (Control)list.ContainerFromItem(item)!;
+        Button Pencil(StripSetItemViewModel item) =>
+            Row(item).GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RenameSetButton");
+        TextBox Box(StripSetItemViewModel item) =>
+            Row(item).GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NameBox");
+        void Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Settle(window);
+        }
+        var first = panels.Sets.Items[0];
+        var second = panels.Sets.Items[1];
+        var undo = vm.UndoCount;
+
+        // F2 on the selected row, Enter applies.
+        panels.Sets.SelectedItem = first;
+        Settle(window);
+        Row(first).Focus();
+        Settle(window);
+        Assert.Equal(1, Pencil(first).Opacity);
+        Assert.Equal(0, Pencil(second).Opacity);
+        // The hidden pencil takes no clicks: a press there lands on its row.
+        Assert.True(Pencil(first).IsHitTestVisible);
+        Assert.False(Pencil(second).IsHitTestVisible);
+        var hidden = Pencil(second);
+        var centre = hidden.TranslatePoint(new Point(hidden.Bounds.Width / 2, hidden.Bounds.Height / 2), window)!.Value;
+        var hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(centre));
+        Assert.DoesNotContain(hidden, hit.GetSelfAndVisualAncestors());
+        Assert.Contains(Row(second), hit.GetSelfAndVisualAncestors());
+        Press(Key.F2);
+        Assert.True(first.IsEditing);
+        Assert.True(Box(first).IsFocused);
+        Assert.False(Pencil(first).IsVisible);
+        first.EditText = "Sky";
+        Press(Key.Enter);
+        Assert.False(first.IsEditing);
+        Assert.Equal("Sky", vm.Project.GetStripSet(first.Id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        // The pencil of another row selects it and edits it; Esc cancels.
+        // Each pencil is named after its set.
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_RenameItem"], "Sky"),
+            AutomationProperties.GetName(Pencil(first)));
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_RenameItem"], second.Title),
+            AutomationProperties.GetName(Pencil(second)));
+        Pencil(second).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Same(second, panels.Sets.SelectedItem);
+        Assert.True(second.IsEditing);
+        Assert.Equal(PanelEditor.DefaultSetTitle(2), Box(second).Text);
+        second.EditText = "Ground";
+        Press(Key.Escape);
+        Assert.False(second.IsEditing);
+        Assert.Null(vm.Project.GetStripSet(second.Id).Name);
+        Assert.Equal(undo + 1, vm.UndoCount);
+
+        // Leaving the box applies.
+        Pencil(second).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        second.EditText = "Ground";
+        Assert.True(Box(second).IsFocused);
+        Assert.True(window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AddSetButton").Focus());
+        Settle(window);
+        Assert.False(second.IsEditing);
+        Assert.Equal("Ground", vm.Project.GetStripSet(second.Id).Name);
+        Assert.Equal(undo + 2, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.Null(vm.Project.GetStripSet(second.Id).Name);
+        Assert.True(vm.Redo());
+        Assert.Equal("Ground", second.Title);
+
+        // The Ribbons row has no pencil and F2 does nothing there.
+        Assert.False(Pencil(panels.Sets.BezierItem).IsVisible);
+        panels.Sets.SelectedItem = panels.Sets.BezierItem;
+        Settle(window);
+        Row(panels.Sets.BezierItem).Focus();
+        Press(Key.F2);
+        Assert.False(panels.Sets.BezierItem.IsEditing);
     });
 
     /// <summary>The list shows the stack from the top; up/down, remove, width and source are one undo
@@ -455,6 +778,554 @@ public sealed class PanelsTests(ITestOutputHelper output)
         Assert.True(vm.CanUndo);
     });
 
+    [Fact]
+    public void Double_click_on_the_width_slider_restores_the_default_in_one_undo_step() => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.Width.FieldValue = 400m;
+        Settle(window);
+        var edited = vm.Project.StripSets[0].Width;
+        Assert.NotEqual(StripSet.DefaultWidth, edited);
+        var slider = window.RightPanelSlot.GetVisualDescendants().OfType<Slider>()
+            .Single(s => s.IsEffectivelyVisible && s.DataContext is NumberFieldViewModel { Label: var l } && l == Localizer.Instance["Set_Width"]);
+        var rect = LayoutInspector.RectIn(slider, window)!.Value;
+        var at = new Point(rect.X + rect.Width * 0.9, rect.Center.Y);
+        int before = vm.UndoCount;
+
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+        Assert.NotEqual(edited, vm.Project.StripSets[0].Width);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+
+        Assert.Equal(StripSet.DefaultWidth, vm.Project.StripSets[0].Width);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Equal((double)StripSet.DefaultWidth.Value, slider.Value, 12);
+        Assert.True(vm.Undo());
+        Assert.Equal(edited, vm.Project.StripSets[0].Width);
+    });
+
+    [Fact]
+    public void Slider_reset_restores_the_value_of_a_new_set_strip_and_shadow() => WithPanels((vm, panels) =>
+    {
+        vm.ApplyEdit(p => ProjectEdits.AddStripSet(p, out _));
+        var set = AddSet(panels);
+        set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Straight);
+        set.Angle.FieldValue = 12m;
+        set.Width.FieldValue = 250m;
+        set.Offset.FieldValue = 30m;
+        set.GapWidth.FieldValue = 20m;
+        foreach (var f in new[] { set.Angle, set.Width, set.Offset, set.GapWidth })
+        {
+            int before = vm.UndoCount;
+            f.ResetCommand.Execute(null);
+            Assert.Equal(before + 1, vm.UndoCount);
+        }
+        var s = vm.Project.StripSets[1];
+        Assert.Equal(90, s.Geometry.AngleDeg);
+        Assert.Equal(StripSet.DefaultWidth, s.Width);
+        Assert.Equal(RelLength.Zero, ((StraightGeometry)s.Geometry).Offset);
+        Assert.Equal(GapSettings.Default.Width, s.Gap.Width);
+
+        set.SelectedKind = set.Kinds.Single(k => (SetKind)k.Value == SetKind.Sine);
+        set.Amplitude.FieldValue = 5m;
+        set.Frequency.FieldValue = 7m;
+        set.Phase.FieldValue = 40m;
+        foreach (var f in new[] { set.Amplitude, set.Frequency, set.Phase }) f.ResetCommand.Execute(null);
+        var sine = Assert.IsType<SineGeometry>(vm.Project.StripSets[1].Geometry);
+        Assert.Equal((StripSetInspectorViewModel.DefaultAmplitude, StripSetInspectorViewModel.DefaultFrequency, 0.0),
+            (sine.Amplitude, sine.Frequency, sine.PhaseDeg));
+
+        var shadow = panels.Canvas.Shadow;
+        shadow.Blur.FieldValue = 9m;
+        shadow.Opacity.FieldValue = 80m;
+        shadow.OffsetX.FieldValue = -7m;
+        shadow.OffsetY.FieldValue = 6m;
+        foreach (var f in new[] { shadow.Blur, shadow.Opacity, shadow.OffsetX, shadow.OffsetY }) f.ResetCommand.Execute(null);
+        Assert.Equal(ShadowSettings.Default with { Enabled = vm.Project.Shadow.Enabled }, vm.Project.Shadow);
+
+        vm.ApplyEdit(p => ProjectEdits.AddBezierStrip(p, new RelLength(0.12), null, out _));
+        panels.Sets.SelectedItem = panels.Sets.BezierItem;
+        var bezier = Assert.IsType<BezierStripsInspectorViewModel>(panels.Content);
+        bezier.SelectedItem = bezier.Items[0];
+        bezier.Width.ResetCommand.Execute(null);
+        Assert.Equal(BezierStripsInspectorViewModel.NewStripWidth, vm.Project.BezierStrips[0].Width);
+
+        panels.Overrides.RadiusDip = 50;
+        panels.Overrides.ResetRadiusCommand.Execute(null);
+        Assert.Equal(OverridesViewModel.DefaultRadiusDip, panels.Overrides.RadiusDip);
+    });
+
+    [Fact]
+    public void Choosing_one_photo_replaces_the_set_cycle_in_one_undo_step() => WithPanels((vm, panels) =>
+    {
+        var (s0, s1) = AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(s0, (SourceId)set.SinglePhoto!.Value);
+        Assert.False(set.IsMultiExpanded);
+        int before = vm.UndoCount;
+
+        set.SinglePhoto = set.AvailableSources.Single(c => (SourceId)c.Value == s1);
+        Assert.Equal([s1], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Equal(s1, (SourceId)set.SinglePhoto!.Value);
+        Assert.False(set.IsMultiExpanded);
+
+        Assert.True(vm.Undo());
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.Equal(s0, (SourceId)set.SinglePhoto!.Value);
+        Assert.True(vm.Redo());
+        Assert.Equal(s1, (SourceId)set.SinglePhoto!.Value);
+    });
+
+    [Fact]
+    public void The_cycle_editor_opens_by_itself_when_a_set_alternates_several_photos() => WithPanels((vm, panels) =>
+    {
+        var (s0, s1) = AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.False(set.IsMultiExpanded);
+
+        set.SourceToAdd = set.AvailableSources.Single(c => (SourceId)c.Value == s1);
+        set.AddSourceCommand.Execute(null);
+        Assert.Equal([s0, s1], vm.Project.StripSets[0].SourceIds);
+        Assert.True(set.IsMultiExpanded);
+        Assert.Null(set.SinglePhoto);
+        Assert.Contains("2", set.SinglePhotoPlaceholder);
+
+        // One click on a photo goes back to a single photo; the editor stays as the user left it.
+        set.SinglePhoto = set.AvailableSources.Single(c => (SourceId)c.Value == s0);
+        Assert.Equal([s0], vm.Project.StripSets[0].SourceIds);
+        Assert.True(set.IsMultiExpanded);
+
+        // A set opened with several photos shows the editor at once.
+        Assert.True(vm.Undo());
+        var other = AddSet(panels);
+        panels.Sets.Select(vm.Project.StripSets[0].Id);
+        var reopened = Assert.IsType<StripSetInspectorViewModel>(panels.Content);
+        Assert.NotSame(other, reopened);
+        Assert.True(reopened.IsMultiExpanded);
+    });
+
+    [Fact]
+    public void Canvas_tab_keeps_the_selection_and_a_new_selection_shows_the_selected_item() => WithPanels((vm, panels) =>
+    {
+        Assert.True(panels.IsCanvasTab);
+        Assert.False(panels.HasSelection);
+        panels.IsElementTab = true;
+        Assert.True(panels.IsCanvasTab);
+
+        var first = AddSet(panels);
+        Assert.True(panels.IsElementTab);
+        var id = first.Id;
+
+        panels.IsCanvasTab = true;
+        Assert.Same(panels.Canvas, panels.Content);
+        Assert.Equal(id, panels.SelectedSetId);
+        panels.IsElementTab = true;
+        Assert.Same(first, panels.Content);
+
+        first.ShowBackgroundSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        var second = AddSet(panels);
+        Assert.True(panels.IsElementTab);
+        Assert.NotEqual(id, second.Id);
+    });
+
+    [Fact]
+    public void Shadow_switch_of_a_set_is_the_project_shadow_with_undo_and_redo() => WithPanels((vm, panels) =>
+    {
+        AddTwoSources(vm);
+        var set = AddSet(panels);
+        Assert.Same(panels.Canvas.Shadow, set.Shadow);
+        Assert.False(panels.IsShadowOn);
+        int before = vm.UndoCount;
+
+        set.Shadow.IsEnabled = true;
+        Assert.True(vm.Project.Shadow.Enabled);
+        Assert.True(panels.IsShadowOn);
+        Assert.Equal(before + 1, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        Assert.False(vm.Project.Shadow.Enabled);
+        Assert.False(set.Shadow.IsEnabled);
+        Assert.False(panels.IsShadowOn);
+        Assert.True(vm.Redo());
+        Assert.True(set.Shadow.IsEnabled);
+        Assert.True(panels.IsShadowOn);
+
+        var requested = 0;
+        panels.ShadowSettingsRequested += (_, _) => requested++;
+        set.ShowShadowSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        Assert.Equal(set.Id, panels.SelectedSetId);
+        Assert.Equal(1, requested);
+
+        // A limited shadow is named in text under the shadow fields, not only in the tooltip.
+        set.Shadow.Blur.Value = 0.05;
+        Assert.True(set.Shadow.HasClamp);
+        Assert.Contains(panels.Editor.SetTitle(set.Id), set.Shadow.ClampSummary);
+    });
+
+    [Fact]
+    public void Shadow_switch_of_one_set_or_bezier_strip_changes_only_that_caster_with_undo() => WithPanels((vm, panels) =>
+    {
+        AddTwoSources(vm);
+        var first = AddSet(panels);
+        var second = AddSet(panels);
+        Assert.True(first.CastsShadow);
+        Assert.True(second.CastsShadow);
+        second.Shadow.IsEnabled = true;
+        int before = vm.UndoCount;
+
+        second.CastsShadow = false;
+        Assert.False(vm.Project.GetStripSet(second.Id).CastsShadow);
+        Assert.True(vm.Project.GetStripSet(first.Id).CastsShadow);
+        Assert.True(vm.Project.Shadow.Enabled);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.True(vm.Undo());
+        Assert.True(second.CastsShadow);
+        Assert.True(vm.Redo());
+        Assert.False(second.CastsShadow);
+
+        panels.Sets.SelectedItem = panels.Sets.BezierItem;
+        var b = Assert.IsType<BezierStripsInspectorViewModel>(panels.Content);
+        Assert.Same(panels.Canvas.Shadow, b.Shadow);
+        b.AddCommand.Execute(null);
+        b.AddCommand.Execute(null);
+        var top = b.SelectedItem!.Id;
+        Assert.True(b.CastsShadow);
+        before = vm.UndoCount;
+        b.CastsShadow = false;
+        Assert.False(vm.Project.GetBezierStrip(top).CastsShadow);
+        Assert.All(vm.Project.BezierStrips.Where(s => s.Id != top), s => Assert.True(s.CastsShadow));
+        Assert.Equal(before + 1, vm.UndoCount);
+        b.SelectedItem = b.Items.Single(i => i.Id != top);
+        Assert.True(b.CastsShadow);
+        Assert.True(vm.Undo());
+        Assert.True(vm.Project.GetBezierStrip(top).CastsShadow);
+        Assert.False(vm.Project.GetStripSet(second.Id).CastsShadow);
+
+        var requested = 0;
+        panels.ShadowSettingsRequested += (_, _) => requested++;
+        b.ShowShadowSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        Assert.Equal(1, requested);
+    });
+
+    [Fact]
+    public void Gap_background_row_of_a_set_opens_the_project_background_on_the_canvas_tab() => WithPanels((vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        Assert.Same(panels.Background, set.Background);
+        int before = vm.UndoCount;
+        var background = 0;
+        var shadow = 0;
+        panels.BackgroundSettingsRequested += (_, _) => background++;
+        panels.ShadowSettingsRequested += (_, _) => shadow++;
+
+        set.ShowBackgroundSettingsCommand.Execute(null);
+        Assert.True(panels.IsCanvasTab);
+        Assert.Same(panels.Canvas, panels.Content);
+        Assert.Same(panels.Background, panels.Canvas.Background);
+        Assert.Equal(set.Id, panels.SelectedSetId);
+        Assert.Equal((1, 0), (background, shadow));
+        Assert.Equal(before, vm.UndoCount);
+    });
+
+    [Fact]
+    public void Gap_background_row_of_a_set_changes_the_project_colour_with_a_preset() => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        Settle(window);
+        var picker = window.GetVisualDescendants().OfType<Views.Inspector.ColorSwatchPicker>()
+            .Single(p => p.Name == "GapBackgroundSwatch");
+        Assert.True(picker.IsEffectivelyVisible);
+        int before = vm.UndoCount;
+
+        picker.Pick("#EAF0F5");
+        Settle(window);
+        Assert.Equal(new ColorRgb8(0xEA, 0xF0, 0xF5), vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Same(set, panels.Content);
+
+        panels.Background.IsTransparent = true;
+        Settle(window);
+        Assert.False(picker.IsEffectivelyVisible);
+    });
+
+    /// <summary>
+    /// The colour grid opens from the swatch with the mouse and with the keyboard; a click on a preset and Enter on a
+    /// preset reached with the arrows each change the project colour in one undo step and close the grid.
+    /// </summary>
+    [Fact]
+    public void Colour_grid_opens_and_picks_a_preset_with_the_mouse_and_the_keyboard() => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        // Popups in the window's overlay layer, so the grid takes pointer and key input through the window.
+        var overlay = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<Avalonia.Controls.Primitives.Popup>(x))
+        {
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true) },
+        };
+        window.Styles.Add(overlay);
+        Settle(window);
+        var picker = window.GetVisualDescendants().OfType<Views.Inspector.ColorSwatchPicker>().Single(p => p.Name == "GapBackgroundSwatch");
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        var presets = ((Panel)flyout.Content!).Children.OfType<Panel>().SelectMany(p => p.Children).OfType<Button>().ToList();
+        Assert.Equal(ColorSwatchPicker.Presets.Count, presets.Count);
+        Point Centre(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
+        int before = vm.UndoCount;
+
+        window.MouseDown(Centre(swatch), MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(Centre(swatch), MouseButton.Left, RawInputModifiers.None);
+        Settle(window);
+        Assert.True(flyout.IsOpen, "the grid did not open on a click");
+        var target = presets.Single(b => (string)b.Tag! == "#7F95AB");
+        window.MouseDown(Centre(target), MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(Centre(target), MouseButton.Left, RawInputModifiers.None);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after a pick");
+        Assert.Equal(new ColorRgb8(0x7F, 0x95, 0xAB), vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+
+        swatch.Focus(NavigationMethod.Tab);
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Settle(window);
+        Assert.True(flyout.IsOpen, "the grid did not open on Enter");
+        string? Focused() => (window.FocusManager!.GetFocusedElement() as Control)?.Tag as string;
+        Assert.Equal(ColorSwatchPicker.Presets[0], Focused());
+        (Key Key, PhysicalKey Physical, int Expected)[] moves =
+        [
+            (Key.Left, PhysicalKey.ArrowLeft, 0), // edge of the row: stays
+            (Key.Right, PhysicalKey.ArrowRight, 1),
+            (Key.Down, PhysicalKey.ArrowDown, 9),
+            (Key.Up, PhysicalKey.ArrowUp, 1),
+            (Key.Down, PhysicalKey.ArrowDown, 9),
+            (Key.Down, PhysicalKey.ArrowDown, 9), // last row: stays
+            (Key.Tab, PhysicalKey.Tab, 10),
+        ];
+        foreach (var (key, physical, expected) in moves)
+        {
+            window.KeyPress(key, RawInputModifiers.None, physical, null);
+            Settle(window);
+            Assert.Equal(ColorSwatchPicker.Presets[expected], Focused());
+        }
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after Enter on a preset");
+        Assert.Equal(ColorSwatchPicker.Presets[10], BackgroundEditorViewModel.Format(vm.Project.Background.Color));
+        Assert.Equal(before + 2, vm.UndoCount);
+        window.Styles.Remove(overlay);
+    });
+
+    /// <summary>
+    /// The free RGB picker under the presets, on the set panel and on the canvas tab: any number of colour changes while
+    /// the grid is open is one undo step written when it closes; undo and redo restore both colours.
+    /// </summary>
+    [Theory]
+    [InlineData("GapBackgroundSwatch")]
+    [InlineData("BackgroundSwatch")]
+    public void Free_colour_changes_are_one_undo_step_when_the_grid_closes(string pickerName) => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        if (pickerName == "BackgroundSwatch") set.ShowBackgroundSettingsCommand.Execute(null);
+        Settle(window);
+        var picker = window.GetVisualDescendants().OfType<ColorSwatchPicker>().Single(p => p.Name == pickerName);
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        var view = ((Panel)flyout.Content!).Children.OfType<Avalonia.Controls.ColorView>().Single();
+        Assert.False(view.IsAlphaEnabled);
+        var start = vm.Project.Background.Color;
+        int before = vm.UndoCount;
+
+        flyout.ShowAt(swatch);
+        Settle(window);
+        Assert.Equal(Avalonia.Media.Color.FromRgb(start.R, start.G, start.B), view.Color);
+        // A drag across the spectrum: many changes, no edit until the grid closes.
+        for (byte i = 1; i <= 5; i++) view.Color = Avalonia.Media.Color.FromRgb((byte)(40 * i), 90, 120);
+        Settle(window);
+        Assert.Equal(start, vm.Project.Background.Color);
+        Assert.Equal(before, vm.UndoCount);
+        flyout.Hide();
+        Settle(window);
+        var picked = new ColorRgb8(200, 90, 120);
+        Assert.Equal(picked, vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Equal("#C85A78", picker.ColorHex);
+
+        vm.UndoCommand.Execute(null);
+        Settle(window);
+        Assert.Equal(start, vm.Project.Background.Color);
+        vm.RedoCommand.Execute(null);
+        Settle(window);
+        Assert.Equal(picked, vm.Project.Background.Color);
+
+        // Opening and closing without a change adds nothing.
+        flyout.ShowAt(swatch);
+        Settle(window);
+        flyout.Hide();
+        Settle(window);
+        Assert.Equal(before + 1, vm.UndoCount);
+    });
+
+    /// <summary>
+    /// Escape while the free colour is previewed closes the grid and restores the colour it had on opening, with no undo step;
+    /// a click outside the grid keeps the previewed colour as one undo step.
+    /// </summary>
+    [Fact]
+    public void Escape_cancels_the_free_colour_and_a_click_outside_keeps_it() => WithWindow("en", (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        set.GapEnabled = true;
+        // Popups in the window's overlay layer, so the grid takes pointer and key input through the window.
+        var overlay = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<Avalonia.Controls.Primitives.Popup>(x))
+        {
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true) },
+        };
+        window.Styles.Add(overlay);
+        Settle(window);
+        var picker = window.GetVisualDescendants().OfType<ColorSwatchPicker>().Single(p => p.Name == "GapBackgroundSwatch");
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        var content = (Panel)flyout.Content!;
+        var view = content.Children.OfType<Avalonia.Controls.ColorView>().Single();
+        var firstPreset = content.Children.OfType<Panel>().SelectMany(p => p.Children).OfType<Button>().First();
+        var start = vm.Project.Background.Color;
+        string startHex = BackgroundEditorViewModel.Format(start);
+        int before = vm.UndoCount;
+        string SwatchColour() => ((Avalonia.Media.ISolidColorBrush)picker.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Name == "SwatchFill").Background!).Color.ToString();
+
+        flyout.ShowAt(swatch);
+        Settle(window);
+        view.Color = Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56);
+        Settle(window);
+        Assert.Equal("#ff123456", SwatchColour());
+        firstPreset.Focus(NavigationMethod.Tab);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after Escape");
+        Assert.Equal(start, vm.Project.Background.Color);
+        Assert.Equal(startHex, picker.ColorHex);
+        Assert.Equal(before, vm.UndoCount);
+        Assert.Equal(Avalonia.Media.Color.FromRgb(start.R, start.G, start.B).ToString(), SwatchColour());
+
+        flyout.ShowAt(swatch);
+        Settle(window);
+        view.Color = Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56);
+        Settle(window);
+        var outside = new Point(4, window.Bounds.Height - 4);
+        window.MouseDown(outside, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(outside, MouseButton.Left, RawInputModifiers.None);
+        Settle(window);
+        Assert.False(flyout.IsOpen, "the grid stayed open after a click outside");
+        Assert.Equal(new ColorRgb8(0x12, 0x34, 0x56), vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+        window.Styles.Remove(overlay);
+    });
+
+    /// <summary>
+    /// The open grid with the free picker, on the set panel and on the canvas tab, stays inside a maximised window on
+    /// 1366×768 at 100, 125 and 150 % and leaves the swatch visible.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0, "pl", "GapBackgroundSwatch")]
+    [InlineData(1.25, "pl", "GapBackgroundSwatch")]
+    [InlineData(1.5, "pl", "GapBackgroundSwatch")]
+    [InlineData(1.0, "en", "GapBackgroundSwatch")]
+    [InlineData(1.0, "pl", "BackgroundSwatch")]
+    [InlineData(1.25, "pl", "BackgroundSwatch")]
+    [InlineData(1.5, "pl", "BackgroundSwatch")]
+    [InlineData(1.0, "en", "BackgroundSwatch")]
+    public void Colour_grid_fits_the_smallest_screen(double scaling, string language, string pickerName)
+    {
+        string key = $"1366x768-{scaling * 100:0} {pickerName}";
+        WithWindow("1366x768", language, (window, vm, panels) =>
+        {
+            // The same screen at a larger scaling; the window keeps its minimum size where the screen is smaller.
+            var screen = new LayoutTests.Screen(1366, 768, scaling);
+            window.Width = screen.Client.Width;
+            window.Height = screen.Client.Height;
+            window.SetRenderScaling(scaling);
+            var set = AddSet(panels);
+            set.GapEnabled = true;
+            // A colour inside the spectrum: at its corners (white, black) the marker sits on the edge by design.
+            panels.Background.ColorHex = "#7F95AB";
+            if (pickerName == "BackgroundSwatch") set.ShowBackgroundSettingsCommand.Execute(null);
+            Settle(window);
+            var picker = window.GetVisualDescendants().OfType<ColorSwatchPicker>().Single(p => p.Name == pickerName);
+            bool snapshot = Ui.SnapshotsRequested && scaling == 1.0 && language == "pl" && pickerName == "GapBackgroundSwatch";
+            AssertColourGridFits(window, picker, scaling, $"{key} {language}", output, snapshot ? "colour-grid-open-pl.png" : null);
+        });
+    }
+
+    /// <summary>
+    /// Opens the grid of <paramref name="picker"/> in the overlay layer of <paramref name="window"/> and checks that it
+    /// stays inside the window, is not larger than the work area of 1366×768 at <paramref name="scaling"/>, does not
+    /// cover the swatch and cuts nothing.
+    /// </summary>
+    internal static void AssertColourGridFits(Window window, ColorSwatchPicker picker, double scaling, string key,
+        ITestOutputHelper output, string? snapshotName = null)
+    {
+        var overlay = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<Avalonia.Controls.Primitives.Popup>(x))
+        {
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true) },
+        };
+        window.Styles.Add(overlay);
+        Settle(window);
+        var swatch = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SwatchButton");
+        var flyout = Assert.IsType<Flyout>(swatch.Flyout);
+        flyout.ShowAt(swatch);
+        Settle(window);
+        try
+        {
+            var content = (Control)flyout.Content!;
+            var presenter = content.GetVisualAncestors().OfType<FlyoutPresenter>().First();
+            var rect = new Rect(presenter.TranslatePoint(default, window)!.Value, presenter.Bounds.Size);
+            var swatchRect = new Rect(swatch.TranslatePoint(default, window)!.Value, swatch.Bounds.Size);
+            output.WriteLine($"{key}: grid {rect.Width:0}×{rect.Height:0} DIP at {rect.X:0},{rect.Y:0}; swatch at {swatchRect.X:0},{swatchRect.Y:0}; window {window.ClientSize.Width:0}×{window.ClientSize.Height:0} DIP");
+            if (snapshotName is not null)
+            {
+                // The spectrum draws its bitmaps on a background thread after the first layout.
+                // Waits until the spectrum shape is filled with its bitmap (at most 5 s; only the snapshot depends on it).
+                bool SpectrumDrawn() => content.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ColorSpectrum>()
+                    .SelectMany(s => s.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Shape>())
+                    .Any(s => s.IsVisible && s.Name is "PART_SpectrumRectangle" or "PART_SpectrumEllipse" && s.Fill is Avalonia.Media.ImageBrush);
+                for (int i = 0; i < 200 && !SpectrumDrawn(); i++)
+                {
+                    Thread.Sleep(25);
+                    Settle(window);
+                }
+                output.WriteLine($"{key}: spectrum drawn {SpectrumDrawn()}");
+                Settle(window);
+                using (var frame = window.CaptureRenderedFrame())
+                    frame?.Save(Path.Combine(Ui.SnapshotDir(), snapshotName), PngBitmapEncoderOptions.Default);
+            }
+            Assert.True(new Rect(window.ClientSize).Contains(rect), $"{key}: the grid {rect} leaves the window {window.ClientSize}");
+            // At 125 and 150 % the smallest window is larger than this screen; the system places the popup inside the
+            // screen's work area (above the taskbar), so the grid must not be larger than that area.
+            var workArea = new Size(1366 / scaling, 768 / scaling - 40);
+            Assert.True(rect.Width <= workArea.Width && rect.Height <= workArea.Height, $"{key}: the grid {rect.Size} exceeds the work area {workArea}");
+            // The swatch is the only preview of the colour being picked.
+            Assert.False(rect.Intersects(swatchRect), $"{key}: the grid {rect} covers the swatch {swatchRect}");
+            var problems = Real(LayoutInspector.FindProblems(presenter)).ToList();
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+        finally
+        {
+            flyout.Hide();
+            window.Styles.Remove(overlay);
+            Settle(window);
+        }
+    }
+
     /// <summary>No cut content on every screen of <see cref="LayoutTests"/>; no text shows an unresolved key.</summary>
     [Theory]
     [MemberData(nameof(PanelVariants))]
@@ -513,13 +1384,14 @@ public sealed class PanelsTests(ITestOutputHelper output)
             }),
         };
         var problems = new List<string>();
+        var scrolledStates = 0;
         foreach (var (name, select) in states)
         {
             select();
             Settle(window);
             if (Ui.SnapshotsRequested)
                 using (var frame = window.CaptureRenderedFrame())
-                    frame?.Save(Path.Combine(Ui.SnapshotDir(), $"VM2-{name}-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
+                    frame?.Save(Path.Combine(Ui.SnapshotDir(), $"panels-{name}-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
             // The right panel content scrolls vertically: it is checked against its own box (full extent, width of the
             // viewport), the rest of the window with that content hidden, so rows below the viewport do not count as cut.
             var scroll = window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll");
@@ -527,6 +1399,39 @@ public sealed class PanelsTests(ITestOutputHelper output)
             Assert.True(content.Bounds.Width <= scroll.Viewport.Width + 0.5, $"{name}: content wider than the panel");
             problems.AddRange(Real(LayoutInspector.FindProblems(content, out int inner)).Select(p => $"{name} (panel): {p}"));
             output.WriteLine($"{variant} {language} {name}: right panel content {scroll.Extent.Height:0} of {scroll.Viewport.Height:0} DIP");
+            if (scroll.Extent.Height > scroll.Viewport.Height + 0.5)
+            {
+                // Content below the edge: the scroll bar is shown without hovering and lies beside the fields, not over them.
+                var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                    .Single(b => b.TemplatedParent == scroll && b.Orientation == Avalonia.Layout.Orientation.Vertical);
+                Assert.True(bar.IsEffectivelyVisible && bar.IsExpanded, $"{name}: the right panel scrolls without a visible scroll bar");
+                double barLeft = bar.TranslatePoint(default, window)!.Value.X;
+                double contentRight = content.TranslatePoint(new Point(content.Bounds.Width, 0), window)!.Value.X;
+                Assert.True(barLeft >= contentRight - 0.5, $"{name}: the scroll bar covers the fields ({barLeft:0.#} < {contentRight:0.#})");
+                // The bar lies over the panel padding: the fields keep the whole width of the panel.
+                Assert.True(Math.Abs(bar.Bounds.Width - 8) <= 0.5, $"{name}: the scroll bar is {bar.Bounds.Width:0.#} DIP wide");
+                Assert.True(Math.Abs(content.Bounds.Width - (scroll.Bounds.Width - 8)) <= 0.5,
+                    $"{name}: the scroll bar narrows the fields ({content.Bounds.Width:0.#} of {scroll.Bounds.Width:0.#} DIP)");
+                scrolledStates++;
+            }
+            problems.AddRange(ListProblems(window, "SourceList").Concat(ListProblems(window, "SetList")).Select(p => $"{name}: {p}"));
+            foreach (var removeName in new[] { "RemoveSourceButton", "RemoveSetButton" })
+            {
+                var remove = window.LeftPanelSlot.GetVisualDescendants().OfType<Button>().Single(b => b.Name == removeName);
+                var removeBottom = remove.TranslatePoint(new Point(0, remove.Bounds.Height), window.LeftPanelSlot)!.Value.Y;
+                if (!remove.IsEffectivelyVisible || remove.Bounds.Height < 1 || removeBottom > window.LeftPanelSlot.Bounds.Height + 0.5)
+                    problems.Add($"{name}: {removeName} is not fully shown");
+            }
+            if (variant == "1366x768")
+            {
+                var setList = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SetList");
+                var setScroll = setList.GetVisualDescendants().OfType<ScrollViewer>().First();
+                Assert.Equal(ProjectLimits.MaxStripSets + 1, setList.ItemCount);
+                if (setScroll.Extent.Height > setScroll.Viewport.Height + 0.5)
+                    problems.Add($"{name}: the set list hides rows ({setScroll.Extent.Height:0} of {setScroll.Viewport.Height:0} DIP)");
+            }
+            if (variant == "1366x768" && name is "straight" or "guide" or "brush" && content.DesiredSize.Height > scroll.Viewport.Height + 0.5)
+                problems.Add($"{name}: set inspector scrolls ({content.DesiredSize.Height:0} of {scroll.Viewport.Height:0} DIP)");
             content.IsVisible = false;
             Settle(window);
             problems.AddRange(Real(LayoutInspector.FindProblems(window, out int outer)).Select(p => $"{name}: {p}"));
@@ -557,9 +1462,115 @@ public sealed class PanelsTests(ITestOutputHelper output)
             }
         }
         Assert.True(problems.Count == 0, $"{variant} {language}:\n" + string.Join("\n", problems));
+        // The scroll bar checks above ran: some state scrolls the right panel on the smallest screen.
+        if (variant == "1366x768") Assert.True(scrolledStates > 0, "no state scrolled the right panel");
         if (variant == "1366x768")
             Assert.True(window.CanvasArea.Bounds.Width * window.CanvasArea.Bounds.Height
                         >= 0.55 * window.ClientSize.Width * window.ClientSize.Height);
+    });
+
+    /// <summary>
+    /// Weave section on the smallest screen: a set named with the longest name the editor accepts (no spaces, so it
+    /// cannot wrap between words) and the state without a set, where the hint is shown. Nothing is cut; the set
+    /// fields below may scroll.
+    /// </summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public void Weave_section_fits_the_smallest_screen_with_the_longest_name_and_without_a_set(string language) =>
+        WithWindow(language, (window, vm, panels) =>
+        {
+            vm.ApplyEdit(p =>
+            {
+                for (var i = 0; i < 2; i++)
+                    p = ProjectEdits.AddSource(p, 6000, 4000, new SourceFileRef(Path.Combine(Path.GetTempPath(), $"zr{i}.jpg")), out _);
+                // Two sets: the Weave tool needs strips that cross.
+                p = ProjectEdits.AddStripSet(p, out _);
+                return ProjectEdits.AddStripSet(p, out _);
+            });
+            var item = panels.Sets.Items.First(i => !i.IsBezierGroup);
+            panels.Sets.BeginRename(item);
+            // Wide letters in words of ten, as long as the editor allows.
+            item.EditText = string.Join(' ', Enumerable.Repeat(new string('W', 10), 6))[..StripSet.MaxNameLength];
+            panels.Sets.CommitRename(item);
+            Assert.Equal(StripSet.MaxNameLength, vm.Project.GetStripSet(item.Id).Name!.Length);
+
+            var states = new List<(string Name, Action Select)>
+            {
+                ("named", () => panels.Sets.Select(item.Id)),
+                ("no set", () => panels.Sets.SelectedItem = null),
+            };
+            var problems = new List<string>();
+            foreach (var (name, select) in states)
+            {
+                select();
+                window.Tools!.Active = CanvasToolKind.Brush;
+                Settle(window);
+                Assert.True(panels.Overrides.IsShown);
+                Assert.Equal(name == "named", panels.HasBrushSet);
+                var section = window.RightPanelSlot.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "BrushSection");
+                var hint = section.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetHint");
+                Assert.Equal(name == "no set", hint.IsEffectivelyVisible);
+                var setText = section.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetText");
+                if (name == "named") Assert.Contains(item.Title, setText.Text);
+                output.WriteLine($"{language} {name}: weave section {section.Bounds.Height:0} DIP, set text {setText.Bounds.Width:0}×{setText.Bounds.Height:0} DIP");
+                problems.AddRange(Real(LayoutInspector.FindProblems(section, out int inSection)).Select(p => $"{name} (weave): {p}"));
+                Assert.True(inSection >= 5, $"{name}: only {inSection} texts inspected in the weave section");
+                // The section stays whole inside the right panel; the set fields below it scroll in what is left.
+                var scroll = window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll");
+                double sectionBottom = section.TranslatePoint(new Point(0, section.Bounds.Height), window.RightPanelSlot)!.Value.Y;
+                if (sectionBottom > window.RightPanelSlot.Bounds.Height + 0.5)
+                    problems.Add($"{name}: weave section ends at {sectionBottom:0} of {window.RightPanelSlot.Bounds.Height:0} DIP");
+                if (scroll.Viewport.Height < 100)
+                    problems.Add($"{name}: only {scroll.Viewport.Height:0} DIP left for the set fields");
+                output.WriteLine($"{language} {name}: set fields {scroll.Extent.Height:0} of {scroll.Viewport.Height:0} DIP");
+                problems.AddRange(Real(LayoutInspector.FindProblems(window))
+                    .Where(p => p.Contains("#BrushSection", StringComparison.Ordinal)).Select(p => $"{name}: {p}"));
+            }
+            Assert.True(problems.Count == 0, $"{language}:\n" + string.Join("\n", problems));
+        });
+
+    /// <summary>
+    /// A name as long as the editor allows, without spaces, is shortened in the set list and in the set inspector's
+    /// header; pointing at it shows the whole name, in the list together with the set's details as in the row tooltip.
+    /// </summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public void Shortened_set_name_shows_the_whole_name_in_a_tooltip(string language) => WithWindow(language, (window, vm, panels) =>
+    {
+        var set = AddSet(panels);
+        var item = panels.Sets.Items.Single(i => i.Id == set.Id);
+        string name = new('W', StripSet.MaxNameLength);
+        Assert.Equal(60, name.Length);
+        panels.Sets.BeginRename(item);
+        item.EditText = name;
+        panels.Sets.CommitRename(item);
+        panels.Sets.Select(item.Id);
+        Settle(window);
+        Assert.Equal(name, vm.Project.GetStripSet(item.Id).Name);
+
+        var row = window.GetVisualDescendants().OfType<ListBoxItem>().Single(r => r.DataContext == item);
+        var listName = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "SetNameText");
+        var header = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "SetInspectorTitle");
+        foreach (var text in new[] { listName, header })
+        {
+            Assert.True(text.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{text.Name}: the name is not shortened");
+            if (text == listName)
+            {
+                Assert.NotEqual("", item.Detail);
+                Assert.Equal(item.AccessibleName, ToolTip.GetTip(text));
+                Assert.Equal(ToolTip.GetTip(row), ToolTip.GetTip(text));
+                Assert.StartsWith(name, item.AccessibleName);
+                Assert.EndsWith(item.Detail, item.AccessibleName);
+            }
+            else Assert.Equal(name, ToolTip.GetTip(text));
+            // Pointing at the shortened name reaches its own tooltip, not the row's.
+            var centre = text.TranslatePoint(new Point(text.Bounds.Width / 2, text.Bounds.Height / 2), window)!.Value;
+            var hit = window.InputHitTest(centre) as Visual;
+            var host = hit?.GetSelfAndVisualAncestors().FirstOrDefault(v => v is Control c && ToolTip.GetTip(c) is not null);
+            Assert.Same(text, host);
+        }
     });
 
     /// <summary>All screens of <see cref="LayoutTests"/>, PL and EN.</summary>
@@ -572,6 +1583,22 @@ public sealed class PanelsTests(ITestOutputHelper output)
     }
 
     // ---- helpers ----
+
+    /// <summary>A list of the left panel that scrolls shows its scroll bar without hovering, beside the rows.</summary>
+    internal static IEnumerable<string> ListProblems(MainWindow window, string listName)
+    {
+        var list = window.LeftPanelSlot.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == listName);
+        var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+        if (scroll.Extent.Height <= scroll.Viewport.Height + 0.5) yield break;
+        var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .Single(b => b.TemplatedParent == scroll && b.Orientation == Avalonia.Layout.Orientation.Vertical);
+        if (!(bar.IsEffectivelyVisible && bar.IsExpanded && bar.Bounds.Width >= 8))
+            yield return $"{listName} scrolls without a visible scroll bar";
+        var presenter = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ScrollContentPresenter>().First();
+        double barLeft = bar.TranslatePoint(default, window)!.Value.X;
+        double rowsRight = presenter.TranslatePoint(new Point(presenter.Bounds.Width, 0), window)!.Value.X;
+        if (barLeft < rowsRight - 0.5) yield return $"{listName}: the scroll bar covers the rows ({barLeft:0.#} < {rowsRight:0.#})";
+    }
 
     /// <summary>Shown texts of the form <c>[Key]</c>: what <see cref="Localizer"/> returns for a key missing in the resources.</summary>
     internal static IEnumerable<string> UnresolvedKeys(Visual root) =>
@@ -598,6 +1625,17 @@ public sealed class PanelsTests(ITestOutputHelper output)
         return new[] { outer.X - inner.X, outer.Y - inner.Y, inner.Right - outer.Right, inner.Bottom - outer.Bottom }.Max();
     }
 
+    private static (SourceId, SourceId) AddTwoSources(ProjectViewModel vm)
+    {
+        SourceId a = default, b = default;
+        vm.ApplyEdit(p =>
+        {
+            p = ProjectEdits.AddSource(p, 1200, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "panel-a.jpg")), out a);
+            return ProjectEdits.AddSource(p, 1200, 800, new SourceFileRef(Path.Combine(Path.GetTempPath(), "panel-b.jpg")), out b);
+        });
+        return (a, b);
+    }
+
     private static StripSetInspectorViewModel AddSet(PanelsViewModel panels)
     {
         panels.Sets.AddCommand.Execute(null);
@@ -606,7 +1644,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
 
     private static void WithPanels(Action<ProjectViewModel, PanelsViewModel> body) => Ui.Run(() =>
     {
-        var root = Directory.CreateTempSubdirectory("pw-vm2-");
+        var root = Directory.CreateTempSubdirectory("pw-panels-");
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new NoDialogs());
         var panels = new PanelsViewModel(vm);
         try
@@ -630,7 +1668,7 @@ public sealed class PanelsTests(ITestOutputHelper output)
     private static void WithWindow(string variant, string language, Action<MainWindow, ProjectViewModel, PanelsViewModel> body) => Ui.Run(() =>
     {
         Localizer.Instance.SetCulture(CultureInfo.GetCultureInfo(language));
-        var root = Directory.CreateTempSubdirectory("pw-vm2-");
+        var root = Directory.CreateTempSubdirectory("pw-panels-");
         // Discard: tests that leave the project dirty still close the window, so its panels and scene are released.
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new NoDialogs { SaveChanges = SaveChangesAnswer.Discard });
         var window = new MainWindow();
@@ -696,5 +1734,6 @@ public sealed class PanelsTests(ITestOutputHelper output)
         public Task<string?> PickExportFolderAsync(string currentFolder) => Task.FromResult<string?>(null);
         public Task<string?> PickCacheDirectoryAsync(string currentDirectory) => Task.FromResult<string?>(null);
         public Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames) => Task.FromResult(false);
+        public Task<bool> ConfirmClearUnusedCacheAsync() => Task.FromResult(false);
     }
 }

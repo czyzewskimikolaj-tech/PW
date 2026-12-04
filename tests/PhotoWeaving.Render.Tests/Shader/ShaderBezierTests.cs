@@ -13,7 +13,8 @@ public class ShaderBezierTests(ITestOutputHelper output)
     public static TheoryData<string, bool> Cases()
     {
         var data = new TheoryData<string, bool>();
-        foreach (var name in new[] { nameof(RenderScenes.ThreeBeziersWithSet), nameof(RenderScenes.ThreeBeziersAlphaEdge), nameof(RenderScenes.SelfCrossing) })
+        foreach (var name in new[] { nameof(RenderScenes.ThreeBeziersWithSet), nameof(RenderScenes.ThreeBeziersAlphaEdge), nameof(RenderScenes.SelfCrossing),
+            nameof(RenderScenes.ThreeBeziersPartialShadow) })
         {
             data.Add(name, false);
             data.Add(name, true);

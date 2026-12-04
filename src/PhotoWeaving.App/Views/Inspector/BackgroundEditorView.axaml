@@ -15,8 +15,8 @@
       <TextBlock Classes="label" Text="{l:Tr Background_ColorValue}" />
       <TextBox x:Name="BackgroundHexBox" Grid.Column="1" Text="{Binding ColorHex, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" MaxLength="7"
                IsEnabled="{Binding IsColor}" AutomationProperties.Name="{l:Tr Background_ColorValue}" />
-      <Border Grid.Column="2" Width="24" Height="24" Margin="4,0,0,0" CornerRadius="3" Background="{Binding Swatch}"
-              BorderBrush="{DynamicResource Pw.Brush.BorderStrong}" BorderThickness="1" />
+      <i:ColorSwatchPicker x:Name="BackgroundSwatch" Grid.Column="2" Margin="4,0,0,0" ColorHex="{Binding ColorHex}"
+                           IsEnabled="{Binding IsColor}" />
     </Grid>
     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr Background_Shared}" />
   </StackPanel>

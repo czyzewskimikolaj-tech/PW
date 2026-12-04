@@ -25,38 +25,50 @@ public sealed class StripSetInspectorViewModel : ObservableObject
     // Defaults when a set switches to a type it has not used in this session.
     public static readonly RelLength DefaultAmplitude = new(0.02);
     public const double DefaultFrequency = 3;
+    /// <summary>Longest half length of the default guide, relative to the longer canvas side.</summary>
     public const double GuideHalfLength = 0.5;
 
     private readonly PanelEditor _editor;
     private readonly NumberFieldViewModel[] _fields;
     private SetSourceEntry? _selectedSource;
     private ChoiceItem? _sourceToAdd;
+    private bool _isMultiExpanded;
 
-    public StripSetInspectorViewModel(PanelEditor editor, StripSetId id, BackgroundEditorViewModel background)
+    public StripSetInspectorViewModel(PanelEditor editor, StripSetId id, BackgroundEditorViewModel background,
+        ShadowEditorViewModel shadow, Action showShadowSettings, Action showBackgroundSettings)
     {
         _editor = editor;
         Id = id;
         Background = background;
+        Shadow = shadow;
+        ShowShadowSettingsCommand = new RelayCommand(showShadowSettings);
+        ShowBackgroundSettingsCommand = new RelayCommand(showBackgroundSettings);
         Kinds = new ObservableCollection<ChoiceItem>(Enum.GetValues<SetKind>().Select(k => new ChoiceItem(k, () => KindLabel(k))));
 
         Angle = new NumberFieldViewModel(editor, "Set_Angle", NumberKind.Angle, () => Set.Geometry.AngleDeg,
-            v => EditSet(s => s with { Geometry = WithAngle(s.Geometry, v) }), -180, 180, plainDecimals: 1);
+            v => EditSet(s => s with { Geometry = WithAngle(s.Geometry, v) }), -180, 180, plainDecimals: 1,
+            defaultValue: () => ProjectEdits.DefaultSetAngle(Math.Max(0, Set.Number - 1)));
         Width = new NumberFieldViewModel(editor, "Set_Width", NumberKind.Length, () => Set.Width.Value,
-            v => EditSet(s => s with { Width = new RelLength(v) }), 0.002, 0.25);
+            v => EditSet(s => s with { Width = new RelLength(v) }), 0.002, 0.25, defaultValue: () => StripSet.DefaultWidth.Value);
         Offset = new NumberFieldViewModel(editor, "Set_Offset", NumberKind.Length,
             () => (Set.Geometry as StraightGeometry)?.Offset.Value ?? 0,
-            v => EditSet(s => s.Geometry is StraightGeometry g ? s with { Geometry = g with { Offset = new RelLength(v) } } : s), -0.25, 0.25);
+            v => EditSet(s => s.Geometry is StraightGeometry g ? s with { Geometry = g with { Offset = new RelLength(v) } } : s), -0.25, 0.25,
+            defaultValue: () => 0);
         Amplitude = new NumberFieldViewModel(editor, "Set_Amplitude", NumberKind.Length,
             () => (Set.Geometry as SineGeometry)?.Amplitude.Value ?? 0,
-            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { Amplitude = new RelLength(v) } } : s), 0, 0.1);
+            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { Amplitude = new RelLength(v) } } : s), 0, 0.1,
+            defaultValue: () => DefaultAmplitude.Value);
         Frequency = new NumberFieldViewModel(editor, "Set_Frequency", NumberKind.Plain,
             () => (Set.Geometry as SineGeometry)?.Frequency ?? 0,
-            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { Frequency = v } } : s), 0, 20, plainDecimals: 2);
+            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { Frequency = v } } : s), 0, 20, plainDecimals: 2,
+            defaultValue: () => DefaultFrequency);
         Phase = new NumberFieldViewModel(editor, "Set_Phase", NumberKind.Angle,
             () => (Set.Geometry as SineGeometry)?.PhaseDeg ?? 0,
-            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { PhaseDeg = v } } : s), -180, 180, plainDecimals: 1);
+            v => EditSet(s => s.Geometry is SineGeometry g ? s with { Geometry = g with { PhaseDeg = v } } : s), -180, 180, plainDecimals: 1,
+            defaultValue: () => 0);
         GapWidth = new NumberFieldViewModel(editor, "Set_GapWidth", NumberKind.Length, () => Set.Gap.Width.Value,
-            v => EditSet(s => s with { Gap = s.Gap with { Width = new RelLength(v) } }), 0, 0.05);
+            v => EditSet(s => s with { Gap = s.Gap with { Width = new RelLength(v) } }), 0, 0.05,
+            defaultValue: () => GapSettings.Default.Width.Value);
         _fields = [Angle, Width, Offset, Amplitude, Frequency, Phase, GapWidth];
 
         AddSourceCommand = new RelayCommand(AddSource, () => _sourceToAdd is not null);
@@ -72,6 +84,26 @@ public sealed class StripSetInspectorViewModel : ObservableObject
 
     public string Title => _editor.SetTitle(Id);
     public BackgroundEditorViewModel Background { get; }
+
+    /// <summary>Project shadow, the same one as on the canvas tab: the main switch and the shared parameters.</summary>
+    public ShadowEditorViewModel Shadow { get; }
+
+    /// <summary>The set's strips cast the project shadow (takes the place of the project switch while the project shadow is on).</summary>
+    public bool CastsShadow
+    {
+        get => Set.CastsShadow;
+        set
+        {
+            if (_editor.IsRefreshing || value == Set.CastsShadow) return;
+            if (!_editor.Apply(p => ProjectEdits.SetStripSetCastsShadow(p, Id, value))) OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Opens the "Canvas &amp; shadow" tab at the shadow section (shadow parameters and project background).</summary>
+    public RelayCommand ShowShadowSettingsCommand { get; }
+
+    /// <summary>Opens the "Canvas &amp; shadow" tab at the project background (the colour of the gaps).</summary>
+    public RelayCommand ShowBackgroundSettingsCommand { get; }
 
     public ObservableCollection<ChoiceItem> Kinds { get; }
 
@@ -119,6 +151,34 @@ public sealed class StripSetInspectorViewModel : ObservableObject
     public ObservableCollection<SetSourceEntry> Sources { get; } = [];
     public bool HasNoSources => Sources.Count == 0;
 
+    /// <summary>
+    /// The one photo on all strips of the set: the only source of the cycle, or null when the cycle is empty or alternates
+    /// several photos. Choosing a photo replaces the whole cycle with it (one undo step).
+    /// </summary>
+    public ChoiceItem? SinglePhoto
+    {
+        get => Sources.Count == 1 ? AvailableSources.FirstOrDefault(c => (SourceId)c.Value == Sources[0].SourceId) : null;
+        set
+        {
+            if (_editor.IsRefreshing || value is null) return;
+            var sid = (SourceId)value.Value;
+            if (Set.SourceIds is [var only] && only == sid) return;
+            if (!EditSources(_ => [sid])) OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Text of the photo box when it shows no single photo: no photo, or several alternating.</summary>
+    public string SinglePhotoPlaceholder => Sources.Count == 0
+        ? Localizer.Instance["Set_PhotoNone"]
+        : string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Set_PhotoSeveral"], Sources.Count);
+
+    /// <summary>The cycle editor (several photos alternating) is open; opens by itself while the set has more than one photo.</summary>
+    public bool IsMultiExpanded
+    {
+        get => _isMultiExpanded;
+        set => SetField(ref _isMultiExpanded, value);
+    }
+
     public SetSourceEntry? SelectedSource
     {
         get => _selectedSource;
@@ -162,11 +222,13 @@ public sealed class StripSetInspectorViewModel : ObservableObject
             OnPropertyChanged(nameof(IsSine));
             OnPropertyChanged(nameof(IsGuide));
             OnPropertyChanged(nameof(GapEnabled));
+            OnPropertyChanged(nameof(CastsShadow));
             foreach (var f in _fields) f.Refresh();
             SyncSources();
             PairPatternViewModel.SyncPairs(_editor, Id, Pairs);
             OnPropertyChanged(nameof(HasPairs));
             Background.Refresh();
+            Shadow.Refresh();
         });
     }
 
@@ -257,7 +319,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
             SetKind.Guide => _editor.RememberedGeometry(Id, typeof(BezierGuideGeometry)) is BezierGuideGeometry b
                              && (b with { AngleDeg = angle }).IsValid
                 ? b with { AngleDeg = angle }
-                : new BezierGuideGeometry(angle, DefaultGuide(angle)),
+                : new BezierGuideGeometry(angle, DefaultGuide(angle, _editor.Project.Canvas.WidthPx, _editor.Project.Canvas.HeightPx)),
             _ => _editor.RememberedGeometry(Id, typeof(StraightGeometry)) is StraightGeometry t
                 ? t with { AngleDeg = angle }
                 : new StraightGeometry(angle, RelLength.Zero),
@@ -265,11 +327,20 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         return EditSet(s => s with { Geometry = next });
     }
 
-    /// <summary>Straight guide through the canvas centre along the set direction.</summary>
-    public static BezierPath DefaultGuide(double angleDeg)
+    /// <summary>
+    /// Straight guide through the canvas centre along the set direction, at most <see cref="GuideHalfLength"/> to each
+    /// side and ending on the canvas edge at the latest, so both end nodes lie on the canvas.
+    /// </summary>
+    public static BezierPath DefaultGuide(double angleDeg, int canvasWidthPx, int canvasHeightPx)
     {
         var rad = angleDeg * Math.PI / 180;
-        var (dx, dy) = (Math.Cos(rad) * GuideHalfLength, Math.Sin(rad) * GuideHalfLength);
+        var (cos, sin) = (Math.Cos(rad), Math.Sin(rad));
+        double longer = Math.Max(1, Math.Max(canvasWidthPx, canvasHeightPx));
+        double halfWidth = canvasWidthPx / (2 * longer), halfHeight = canvasHeightPx / (2 * longer);
+        double half = GuideHalfLength;
+        if (Math.Abs(cos) > 1e-12) half = Math.Min(half, halfWidth / Math.Abs(cos));
+        if (Math.Abs(sin) > 1e-12) half = Math.Min(half, halfHeight / Math.Abs(sin));
+        var (dx, dy) = (cos * half, sin * half);
         return BezierPath.Line(new RelPoint(-dx, -dy), new RelPoint(dx, dy));
     }
 
@@ -289,6 +360,7 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         foreach (var e in Sources) e.Name = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Set_SourceEntry"],
             e.Index + 1, _editor.SourceName(e.SourceId));
         OnPropertyChanged(nameof(HasNoSources));
+        if (Sources.Count > 1) IsMultiExpanded = true;
 
         var available = p.Sources.Select(s => s.Id).ToList();
         if (!AvailableSources.Select(c => (SourceId)c.Value).SequenceEqual(available))
@@ -302,6 +374,8 @@ public sealed class StripSetInspectorViewModel : ObservableObject
         {
             foreach (var c in AvailableSources) c.Refresh();
         }
+        OnPropertyChanged(nameof(SinglePhoto));
+        OnPropertyChanged(nameof(SinglePhotoPlaceholder));
         RefreshSourceCommands();
     }
 

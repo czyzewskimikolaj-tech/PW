@@ -8,7 +8,6 @@ using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Render.Preview;
 using PhotoWeaving.Render.Reference;
 using PhotoWeaving.Render.Sources;
-using PhotoWeaving.Render.Tests.Scenes;
 using Xunit.Abstractions;
 
 namespace PhotoWeaving.App.Tests;
@@ -39,6 +38,7 @@ public class PreviewColorTests(ITestOutputHelper output)
             var adobe = WriteImage(root, "adobe.png", IccProfiles.AdobeRgbCompatible);
             var untagged = WriteImage(root, "untagged.png", null);
             dialogs.SourceFiles = [adobe, untagged];
+            Assert.True(vm.ApplyEdit(ProjectEdits.SetCanvas(vm.Project, Core.Model.Canvas.TryCreate(Width, Height).Canvas!)));
             await vm.Sources.ImportAsync();
             await UiAsync.Until(() => vm.Project.Sources.Count == 2 && scene.Sources.Count == 2, "2 proxies in the scene");
             var p = vm.Project;

@@ -84,6 +84,49 @@ public class LayoutInspectorTests
     });
 
     /// <summary>
+    /// The detail line of a set row may be shortened only with an ellipsis and with its whole text in the row tooltip;
+    /// the same line without the row tooltip, or cut without an ellipsis, is reported.
+    /// </summary>
+    [Fact]
+    public void Set_detail_line_passes_only_when_shortened_on_purpose() => Ui.Run(() =>
+    {
+        const string detail = "Straight, 135° · a-very-long-photo-name.png";
+        TextBlock Detail(TextTrimming trimming) => new()
+        {
+            Name = LayoutInspector.SetDetailName, Width = 60, Text = detail, TextTrimming = trimming,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var onPurpose = Detail(TextTrimming.CharacterEllipsis);
+        var withTip = new ListBoxItem { Content = onPurpose };
+        ToolTip.SetTip(withTip, "Set 1, " + detail);
+        var noTip = new ListBoxItem { Content = Detail(TextTrimming.CharacterEllipsis) };
+        var notTrimmed = new ListBoxItem { Content = Detail(TextTrimming.None) };
+        ToolTip.SetTip(notTrimmed, "Set 1, " + detail);
+        var window = new Window
+        {
+            Width = 400,
+            Height = 300,
+            Content = new StackPanel { Children = { withTip, noTip, notTrimmed } },
+        };
+        window.Show();
+        try
+        {
+            window.CaptureRenderedFrame()?.Dispose();
+            var problems = LayoutInspector.FindProblems(window);
+            string all = string.Join("\n", problems);
+            Assert.True(onPurpose.TextLayout.TextLines[0].HasCollapsed, "the tooltip case must be trimmed");
+            Assert.True(LayoutInspector.TrimmedOnPurpose(onPurpose));
+            Assert.Single(problems, p => p.Contains("trimmed"));
+            Assert.Single(problems, p => p.Contains("needs"));
+            Assert.True(problems.Count == 2, all);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    /// <summary>
     /// Width rules for text: a NoWrap text wider than its box is reported; a word longer than a wrapped box is
     /// broken inside the word by Avalonia 12 (Wrap and WrapWithOverflow alike) and is reported as broken; a text
     /// wrapped between words is not, and the space a wrapped line broke at is not drawn and does not count.

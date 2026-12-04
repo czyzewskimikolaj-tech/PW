@@ -64,21 +64,22 @@ public static class ShadowLimits
 {
     /// <summary>
     /// Casters of <paramref name="p"/> whose shadow is limited: a regular set by half its pitch, a single
-    /// Bézier strip by half its width. Sets in list order, then the Bézier strips. Independent of the switch.
+    /// Bézier strip by half its width. Sets in list order, then the Bézier strips. Independent of the project switch;
+    /// casters whose own switch is off are left out.
     /// </summary>
     public static IReadOnlyList<ShadowClamp> Clamps(Project p)
     {
         ArgumentNullException.ThrowIfNull(p);
         var s = p.Shadow;
         var result = new List<ShadowClamp>();
-        foreach (var set in p.StripSets)
+        foreach (var set in p.StripSets.Where(x => x.CastsShadow))
         {
             var k = s.LimitFactor(new RelLength(set.Pitch.Value / 2));
             if (k < 1) result.Add(new ShadowClamp(set.Id, k));
         }
-        if (p.BezierStrips.Count > 0)
+        if (p.BezierStrips.Any(b => b.CastsShadow))
         {
-            var k = p.BezierStrips.Min(b => s.LimitFactor(new RelLength(b.Width.Value / 2)));
+            var k = p.BezierStrips.Where(b => b.CastsShadow).Min(b => s.LimitFactor(new RelLength(b.Width.Value / 2)));
             if (k < 1) result.Add(new ShadowClamp(StripSetId.BezierStrips, k));
         }
         return result;

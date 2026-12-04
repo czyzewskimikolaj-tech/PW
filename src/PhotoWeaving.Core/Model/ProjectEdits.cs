@@ -108,15 +108,19 @@ public static partial class ProjectEdits
 
     public static bool CanAddStripSet(Project p) => p.StripSets.Count < ProjectLimits.MaxStripSets;
 
-    /// <summary>Adds a set using the first project source (one source by default), if any.</summary>
+    /// <summary>Adds a set with one project source, if any: the n-th set (counting from 0) gets source n modulo the
+    /// source count, so consecutive new sets weave different photos.</summary>
     public static Project AddStripSet(Project p, out StripSetId id)
     {
         if (!CanAddStripSet(p)) throw new InvalidOperationException($"At most {ProjectLimits.MaxStripSets} strip sets.");
         id = new StripSetId(p.Ids.NextStripSet);
-        var sources = p.Sources.Count > 0 ? ValueList.Of(p.Sources[0].Id) : ValueList<SourceId>.Empty;
+        var sources = p.Sources.Count > 0
+            ? ValueList.Of(p.Sources[p.StripSets.Count % p.Sources.Count].Id)
+            : ValueList<SourceId>.Empty;
         var set = new StripSet(id, StripSet.DefaultWidth, GapSettings.Default, sources)
         {
-            Geometry = new StraightGeometry(DefaultSetAngles[p.StripSets.Count % DefaultSetAngles.Length], RelLength.Zero),
+            Number = FreeSetNumber(p.StripSets.Select(s => s.Number)),
+            Geometry = new StraightGeometry(DefaultSetAngle(p.StripSets.Count), RelLength.Zero),
         };
         return p with
         {
@@ -125,8 +129,55 @@ public static partial class ProjectEdits
         };
     }
 
+    /// <summary>
+    /// Makes imported sources visible at once. A project with at least two sources and neither strip sets nor Bézier strips
+    /// gets two straight sets (0° with the first source, 90° with the second, default pattern). Otherwise sets
+    /// without sources get the <paramref name="imported"/> sources in turn. Returns <paramref name="p"/> when nothing applies.
+    /// </summary>
+    public static Project WeaveImported(Project p, IReadOnlyList<SourceId> imported)
+    {
+        ArgumentNullException.ThrowIfNull(imported);
+        if (imported.Count == 0) return p;
+        foreach (var sid in imported) IndexOfSource(p, sid);
+        if (p.StripSets.Count == 0 && p.BezierStrips.Count == 0)
+        {
+            if (p.Sources.Count < 2) return p;
+            var seeded = AddStripSet(p, out _);
+            return AddStripSet(seeded, out _);
+        }
+        var next = p;
+        var turn = 0;
+        foreach (var set in p.StripSets)
+        {
+            if (set.SourceIds.Count > 0) continue;
+            next = UpdateSet(next, set.Id, s => s with { SourceIds = ValueList.Of(imported[turn % imported.Count]) });
+            turn++;
+        }
+        return next;
+    }
+
+    /// <summary>Smallest positive number not in <paramref name="used"/>.</summary>
+    public static int FreeSetNumber(IEnumerable<int> used)
+    {
+        var taken = used.ToHashSet();
+        var n = 1;
+        while (taken.Contains(n)) n++;
+        return n;
+    }
+
+    /// <summary>Gives a set a user name; null restores the default name.</summary>
+    public static Project RenameStripSet(Project p, StripSetId id, string? name)
+    {
+        if (!StripSet.IsValidName(name)) throw new ArgumentException("Name must be trimmed, non-empty and not too long.", nameof(name));
+        return UpdateSet(p, id, s => s with { Name = name });
+    }
+
     // Default angles of the 1st..4th new set.
     private static readonly double[] DefaultSetAngles = [0, 90, 45, 135];
+
+    /// <summary>Angle a new set gets when <paramref name="index"/> sets (counting from 0) precede it; repeats every four.</summary>
+    public static double DefaultSetAngle(int index) =>
+        DefaultSetAngles[((index % DefaultSetAngles.Length) + DefaultSetAngles.Length) % DefaultSetAngles.Length];
 
     /// <summary>False when <paramref name="candidate"/> would exceed <see cref="StripLimits.MaxStripsPerSet"/> on the project canvas.</summary>
     public static bool FitsStripLimit(Project p, StripSet candidate) => StripLimits.Fits(candidate, p.Canvas);
@@ -174,6 +225,9 @@ public static partial class ProjectEdits
         foreach (var sid in list) IndexOfSource(p, sid);
         return UpdateSet(p, id, s => s with { SourceIds = list });
     }
+
+    public static Project SetStripSetCastsShadow(Project p, StripSetId id, bool casts) =>
+        UpdateSet(p, id, s => s with { CastsShadow = casts });
 
     // ---- Single Bézier strips ----
 
@@ -226,6 +280,9 @@ public static partial class ProjectEdits
         if (source is { } sid) IndexOfSource(p, sid);
         return UpdateBezier(p, id, b => b with { SourceId = source });
     }
+
+    public static Project SetBezierStripCastsShadow(Project p, BezierStripId id, bool casts) =>
+        UpdateBezier(p, id, b => b with { CastsShadow = casts });
 
     /// <summary>Sets the curve of a single strip; it may turn back and cross itself.</summary>
     public static Project SetBezierStripPath(Project p, BezierStripId id, BezierPath path)

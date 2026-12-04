@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:PhotoWeaving.App.Localization"
+             x:Class="PhotoWeaving.App.Views.Inspector.ColorSwatchPicker">
+  <!-- Swatch of the current colour; opens a grid of preset colours. -->
+  <Button x:Name="SwatchButton" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
+          Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+          AutomationProperties.Name="{l:Tr Background_Pick}" ToolTip.Tip="{l:Tr Background_Pick}">
+    <Border x:Name="SwatchFill" Width="24" Height="24" CornerRadius="3"
+            BorderBrush="{DynamicResource Pw.Brush.BorderStrong}" BorderThickness="1" />
+  </Button>
+</UserControl>

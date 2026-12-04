@@ -238,7 +238,8 @@ public sealed class BrushToolTests
     });
 
     /// <summary>In the main window: the Brush button follows the project, B picks it, X swaps the mode, the inspector
-    /// shows the brush section in PL and EN, a click flips a crossing and Ctrl+Z undoes it.</summary>
+    /// shows the brush section in PL and EN, a click flips a crossing and Ctrl+Z undoes it; with the Select tool active
+    /// a click on the same crossing flips nothing, before and after the brush was used.</summary>
     [Fact]
     public void Main_window_picks_the_brush_and_Ctrl_Z_undoes_a_click() => ProjectWorld.Run(async w =>
     {
@@ -274,6 +275,16 @@ public sealed class BrushToolTests
             var section = window.RightPanelSlot.GetLogicalDescendants().OfType<StackPanel>().Single(s => s.Name == "BrushSection");
             Assert.False(section.IsEffectivelyVisible);
 
+            var canvas = window.PreviewCanvas;
+            var c = w.Vm.Project.Canvas;
+            var pair = new StripPair(new StripRef(w.Vm.Project.StripSets[0].Id, 0), new StripRef(w.Vm.Project.StripSets[1].Id, 0));
+            var before = WeaveOrder.Relation(w.Vm.Project, pair).Top;
+            var centre = canvas.TranslatePoint(canvas.CanvasToScreen(new Point(c.WidthPx / 2.0 + 0.3, c.HeightPx / 2.0 + 0.3)), window)!.Value;
+            Assert.IsType<SourceTransformTool>(window.PreviewCanvas.Tool);
+            Click(window, centre);
+            Assert.Equal(before, WeaveOrder.Relation(w.Vm.Project, pair).Top);
+            Assert.Equal(0, window.Panels!.Overrides.Count);
+
             window.PreviewCanvas.Focus();
             window.KeyPress(MainWindow.BrushToolKey, RawInputModifiers.None, PhysicalKey.B, "b");
             Dispatcher.UIThread.RunJobs();
@@ -281,6 +292,21 @@ public sealed class BrushToolTests
             Assert.True(window.BrushToolButton.IsChecked);
             Assert.True(section.IsEffectivelyVisible);
             Assert.Equal(BrushMode.Up, window.Panels!.Overrides.Mode);
+            // The section names the set the tool edits; without a selected row it says how the stroke picks one.
+            var setText = section.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetText");
+            var setHint = section.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "BrushSetHint");
+            var prior = window.Panels.Sets.SelectedItem;
+            window.Panels.Sets.SelectedItem = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Localizer.Instance["Brush_ActiveSetNone"], setText.Text);
+            Assert.True(setHint.IsEffectivelyVisible);
+            var firstSet = window.Panels.Sets.Items[0];
+            window.Panels.Sets.SelectedItem = firstSet;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Brush_ActiveSet"], firstSet.Title), setText.Text);
+            Assert.False(setHint.IsEffectivelyVisible);
+            window.Panels.Sets.SelectedItem = prior;
+            Dispatcher.UIThread.RunJobs();
             window.KeyPress(MainWindow.BrushModeKey, RawInputModifiers.None, PhysicalKey.X, "x");
             Assert.Equal(BrushMode.Down, window.Panels.Overrides.Mode);
             Localizer.Instance.SetCulture(Localizer.Polish);
@@ -288,12 +314,9 @@ public sealed class BrushToolTests
             Assert.Equal(Text("Tool_Brush_Tip", Localizer.Polish), ToolTip.GetTip(window.BrushToolButton) as string);
             Assert.Equal(string.Format(Localizer.Polish, Text("Overrides_Count", Localizer.Polish), 0), window.Panels.Overrides.CountText);
             Assert.Empty(PanelsTests.UnresolvedKeys(window));
+            Assert.Equal(window.Panels.BrushSetText, setText.Text);
+            Assert.StartsWith(Text("Brush_ActiveSetNone", Localizer.Polish).Split(':')[0], setText.Text);
 
-            var canvas = window.PreviewCanvas;
-            var c = w.Vm.Project.Canvas;
-            var pair = new StripPair(new StripRef(w.Vm.Project.StripSets[0].Id, 0), new StripRef(w.Vm.Project.StripSets[1].Id, 0));
-            var before = WeaveOrder.Relation(w.Vm.Project, pair).Top;
-            var centre = canvas.TranslatePoint(canvas.CanvasToScreen(new Point(c.WidthPx / 2.0 + 0.3, c.HeightPx / 2.0 + 0.3)), window)!.Value;
             Click(window, centre);
             Assert.NotEqual(before, WeaveOrder.Relation(w.Vm.Project, pair).Top);
             Assert.Equal(1, window.Panels.Overrides.Count);
@@ -307,6 +330,9 @@ public sealed class BrushToolTests
             window.KeyPress(MainWindow.SelectToolKey, RawInputModifiers.None, PhysicalKey.V, "v");
             Assert.IsType<SourceTransformTool>(window.PreviewCanvas.Tool);
             Assert.False(section.IsEffectivelyVisible);
+            Click(window, centre);
+            Assert.Equal(before, WeaveOrder.Relation(w.Vm.Project, pair).Top);
+            Assert.Equal(0, window.Panels.Overrides.Count);
         }
         finally
         {

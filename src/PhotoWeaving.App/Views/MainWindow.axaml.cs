@@ -1,7 +1,11 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using PhotoWeaving.App.CanvasView;
 using PhotoWeaving.App.Diagnostics;
 using PhotoWeaving.App.Localization;
@@ -37,6 +41,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnToolKeyDown, RoutingStrategies.Bubble);
         UpdatePanelWidthClass(ClientSize.Width);
         AddViewShortcuts();
+        UpdateZoomName();
         PreviewCanvas.ViewModel.PropertyChanged += (_, _) => UpdatePendingStatus();
     }
 
@@ -56,6 +61,87 @@ public partial class MainWindow : Window
         AddShortcut(Key.NumPad0, KeyModifiers.Control, fit);
         AddShortcut(ActualSizeGesture.Key, ActualSizeGesture.KeyModifiers, actual);
         AddShortcut(Key.NumPad1, KeyModifiers.Control, actual);
+        var zoomIn = new RelayCommand(() => ZoomStep(+1));
+        var zoomOut = new RelayCommand(() => ZoomStep(-1));
+        AddShortcut(ZoomInGesture.Key, ZoomInGesture.KeyModifiers, zoomIn);
+        AddShortcut(Key.Add, KeyModifiers.Control, zoomIn);
+        AddShortcut(ZoomOutGesture.Key, ZoomOutGesture.KeyModifiers, zoomOut);
+        AddShortcut(Key.Subtract, KeyModifiers.Control, zoomOut);
+        AttachZoomMenu();
+    }
+
+    /// <summary>Ctrl++ (also on the numeric keypad): the next zoom step of the zoom menu above the current zoom.</summary>
+    public static readonly KeyGesture ZoomInGesture = new(Key.OemPlus, KeyModifiers.Control);
+
+    /// <summary>Ctrl+- (also on the numeric keypad): the next zoom step of the zoom menu below the current zoom.</summary>
+    public static readonly KeyGesture ZoomOutGesture = new(Key.OemMinus, KeyModifiers.Control);
+
+    /// <summary>
+    /// The zoom step after <paramref name="zoom"/> in <paramref name="direction"/> (positive: larger), or null when
+    /// <paramref name="zoom"/> is already at or past the last step that way.
+    /// </summary>
+    internal static double? NextZoomStep(double zoom, int direction)
+    {
+        const double tolerance = 1e-6;
+        return direction > 0
+            ? ZoomMenuSteps.Where(s => s > zoom * (1 + tolerance)).Cast<double?>().FirstOrDefault()
+            : ZoomMenuSteps.Where(s => s < zoom * (1 - tolerance)).Cast<double?>().LastOrDefault();
+    }
+
+    private void ZoomStep(int direction)
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        if (canvas.CanvasWidthPx <= 0) return;
+        if (NextZoomStep(canvas.Zoom, direction) is double step) PreviewCanvas.ZoomTo(step);
+    }
+
+    /// <summary>Zoom steps of the status bar menu after Fit view; 1 = 100 %.</summary>
+    public static IReadOnlyList<double> ZoomMenuSteps { get; } = [0.5, 1, 2];
+
+    /// <summary>Menu of the zoom value in the status bar, opened by a click, Enter or Space while a canvas is shown.</summary>
+    internal MenuFlyout ZoomMenu { get; } = new() { Placement = PlacementMode.TopEdgeAlignedLeft };
+
+    private void AttachZoomMenu()
+    {
+        CreateZoomMenuItems();
+        ZoomMenu.Opening += (_, _) => FillZoomMenu();
+        ZoomButton.Click += (_, _) => OpenZoomMenu();
+    }
+
+    /// <summary>Opens the zoom menu above the zoom value; nothing happens without a canvas.</summary>
+    internal void OpenZoomMenu()
+    {
+        if (PreviewCanvas.ViewModel.CanvasWidthPx <= 0) return;
+        ZoomMenu.ShowAt(ZoomButton);
+    }
+
+    /// <summary>
+    /// Items are created once, before the first opening: the open menu does not pick up items added while it opens.
+    /// Headers are set on every opening, so they follow the current language.
+    /// </summary>
+    private void CreateZoomMenuItems()
+    {
+        var fit = new MenuItem { Name = "ZoomFitItem", InputGesture = FitViewGesture };
+        fit.Click += (_, _) => PreviewCanvas.FitView();
+        ZoomMenu.Items.Add(fit);
+        foreach (double step in ZoomMenuSteps)
+        {
+            var item = new MenuItem
+            {
+                Name = FormattableString.Invariant($"Zoom{step * 100:0}Item"),
+                InputGesture = step == 1 ? ActualSizeGesture : null,
+            };
+            item.Click += (_, _) => PreviewCanvas.ZoomTo(step);
+            ZoomMenu.Items.Add(item);
+        }
+    }
+
+    private void FillZoomMenu()
+    {
+        var items = ZoomMenu.Items.OfType<MenuItem>().ToList();
+        items[0].Header = Localizer.Instance["Canvas_FitView"];
+        for (int i = 0; i < ZoomMenuSteps.Count; i++)
+            items[i + 1].Header = string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Canvas_ZoomFormat"], ZoomMenuSteps[i] * 100);
     }
 
     private void OnFitViewClick(object? sender, RoutedEventArgs e) => PreviewCanvas.FitView();
@@ -68,6 +154,8 @@ public partial class MainWindow : Window
         var canvas = PreviewCanvas.ViewModel;
         bool hasCanvas = canvas.CanvasWidthPx > 0;
         ZoomValue.Text = hasCanvas ? canvas.ZoomText : Localizer.Instance["Status_NoValue"];
+        ZoomButton.IsEnabled = hasCanvas;
+        UpdateZoomName();
         CanvasSizeValue.Text = hasCanvas ? canvas.CanvasSizeText : Localizer.Instance["Status_NoValue"];
     }
 
@@ -89,7 +177,12 @@ public partial class MainWindow : Window
         ToolTip.SetTip(PreviewErrorText, text.Length > 0 ? text : null);
         PreviewErrorText.IsVisible = text.Length > 0;
         PreviewErrorSeparator.IsVisible = text.Length > 0;
+        UpdateToolHintVisibility();
     }
+
+    /// <summary>A preview problem takes the free part of the status bar: the tool hint is hidden while one is shown.</summary>
+    private void UpdateToolHintVisibility() =>
+        ToolHintText.IsVisible = Tools is not null && string.IsNullOrEmpty(PreviewErrorText.Text);
 
     public bool LeftPanelOpen
     {
@@ -145,7 +238,19 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void OnCultureChanged(object? sender, EventArgs e) => SyncLanguageChecks();
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        SyncLanguageChecks();
+        UpdateZoomName();
+    }
+
+    /// <summary>UI Automation name of the zoom button carries the current zoom, as the text next to it shows it.</summary>
+    private void UpdateZoomName()
+    {
+        var canvas = PreviewCanvas.ViewModel;
+        string label = Localizer.Instance["Status_Zoom"];
+        AutomationProperties.SetName(ZoomButton, canvas.CanvasWidthPx > 0 ? $"{label} {canvas.ZoomText}" : label);
+    }
 
     private void SyncLanguageChecks()
     {
@@ -214,6 +319,7 @@ public partial class MainWindow : Window
         SelectToolButton.IsChecked = active == CanvasToolKind.Select;
         CurveToolButton.IsChecked = active == CanvasToolKind.Curve;
         BrushToolButton.IsChecked = active == CanvasToolKind.Brush;
+        ApplyEditMode(Tools?.Mode ?? EditMode.None);
         if (Tools is null) return;
         CurveToolButton.IsEnabled = Tools.CanUseCurve;
         BrushToolButton.IsEnabled = Tools.CanUseBrush;
@@ -224,6 +330,19 @@ public partial class MainWindow : Window
             CanvasToolKind.Brush => BrushTool,
             _ => _selectTool,
         };
+    }
+
+    /// <summary>Edit mode shown now; the window carries class <c>editPhoto</c> or <c>editStrips</c> for the mode styles.</summary>
+    public EditMode EditMode { get; private set; }
+
+    private void ApplyEditMode(EditMode mode)
+    {
+        EditMode = mode;
+        Classes.Set("editPhoto", mode == EditMode.Photo);
+        Classes.Set("editStrips", mode == EditMode.Strips);
+        ModeIndicator.IsVisible = mode != EditMode.None;
+        ModePhotoText.IsVisible = mode == EditMode.Photo;
+        ModeStripsText.IsVisible = mode == EditMode.Strips;
     }
 
     /// <summary>V, P and B switch the canvas tool, X swaps the brush mode; not while typing in a text field.</summary>
@@ -304,6 +423,10 @@ public partial class MainWindow : Window
         CurveToolButton.Bind(ToolTip.TipProperty, Tools.ObserveProperty(nameof(CanvasToolsViewModel.CurveTip), () => Tools.CurveTip));
         BrushToolButton.ClearValue(ToolTip.TipProperty);
         BrushToolButton.Bind(ToolTip.TipProperty, Tools.ObserveProperty(nameof(CanvasToolsViewModel.BrushTip), () => Tools.BrushTip));
+        var hint = Tools.ObserveProperty(nameof(CanvasToolsViewModel.ActiveHint), () => Tools.ActiveHint);
+        ToolHintText.Bind(TextBlock.TextProperty, hint);
+        ToolHintText.Bind(ToolTip.TipProperty, hint);
+        UpdateToolHintVisibility();
         SyncTools();
         Closed += (_, _) =>
         {
@@ -336,17 +459,52 @@ public partial class MainWindow : Window
         FileSaveAsItem.Command = saveAs;
         EditUndoItem.Command = undo;
         EditRedoItem.Command = redo;
-        AddShortcut(Key.N, KeyModifiers.Control, newCommand);
-        AddShortcut(Key.O, KeyModifiers.Control, open);
-        AddShortcut(Key.S, KeyModifiers.Control, save);
-        AddShortcut(Key.S, KeyModifiers.Control | KeyModifiers.Shift, saveAs);
-        AddShortcut(Key.Z, KeyModifiers.Control, undo);
-        AddShortcut(Key.Y, KeyModifiers.Control, redo);
+        AddMenuShortcut(FileNewItem, NewGesture, newCommand);
+        AddMenuShortcut(FileOpenItem, OpenGesture, open);
+        AddMenuShortcut(FileSaveItem, SaveGesture, save);
+        AddMenuShortcut(FileSaveAsItem, SaveAsGesture, saveAs);
+        AddMenuShortcut(EditUndoItem, UndoGesture, undo);
+        AddMenuShortcut(EditRedoItem, RedoGesture, redo);
         AddShortcut(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, redo);
         Panels.SelectionChanging += (_, _) => EntryCommit.CommitFocused(this);
         Closing += OnClosingProject;
         AttachExport(project);
+        AttachStartGuide(project, open);
     }
+
+    /// <summary>Start card, second photo hint and dropped files.</summary>
+    public StartGuideViewModel? StartGuide { get; private set; }
+
+    private void AttachStartGuide(ProjectViewModel project, System.Windows.Input.ICommand open)
+    {
+        var guide = StartGuide = new StartGuideViewModel(project, Panels?.Canvas, Tools);
+        Closed += (_, _) => guide.Dispose();
+        StartCard.DataContext = guide;
+        StartCard.Bind(IsVisibleProperty, guide.ObserveProperty(nameof(StartGuideViewModel.ShowsStartCard), () => guide.ShowsStartCard));
+        SecondPhotoHint.Bind(IsVisibleProperty,
+            guide.ObserveProperty(nameof(StartGuideViewModel.ShowsSecondPhotoHint), () => guide.ShowsSecondPhotoHint));
+        StartAddPhotosButton.Command = project.Sources.ImportCommand;
+        StartOpenProjectButton.Command = open;
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    private static void OnDragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (StartGuide is not { } guide) return;
+        var paths = DroppedPaths(e.DataTransfer);
+        if (paths.Count == 0) return;
+        e.Handled = true;
+        EntryCommit.CommitFocused(this);
+        await guide.DropAsync(paths);
+    }
+
+    /// <summary>Local paths of the files in a drop; items without one (virtual files) are left out.</summary>
+    internal static IReadOnlyList<string> DroppedPaths(IDataTransfer data) =>
+        data.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
 
     /// <summary>Export window while it is open.</summary>
     internal ExportWindow? ExportDialog { get; private set; }
@@ -367,6 +525,7 @@ public partial class MainWindow : Window
         FileCacheSettingsItem.ClearValue(IsEnabledProperty);
         ExportButton.Command = export;
         FileExportItem.Command = export;
+        AddMenuShortcut(FileExportItem, ExportGesture, new EntryCommittingCommand(this, export));
         FileCacheSettingsItem.Command = cache;
         ExportButton.ClearValue(ToolTip.TipProperty);
         FileExportItem.ClearValue(ToolTip.TipProperty);
@@ -462,6 +621,22 @@ public partial class MainWindow : Window
 
     private void AddShortcut(Key key, KeyModifiers modifiers, System.Windows.Input.ICommand command) =>
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, modifiers), Command = command });
+
+    /// <summary>A window shortcut shown next to its menu item: the item displays the same gesture the window binds.</summary>
+    private void AddMenuShortcut(MenuItem item, KeyGesture gesture, System.Windows.Input.ICommand command)
+    {
+        item.InputGesture = gesture;
+        AddShortcut(gesture.Key, gesture.KeyModifiers, command);
+    }
+
+    /// <summary>File and Edit shortcuts, shown in their menus. Redo also answers Ctrl+Shift+Z, which the menu does not show.</summary>
+    public static readonly KeyGesture NewGesture = new(Key.N, KeyModifiers.Control);
+    public static readonly KeyGesture OpenGesture = new(Key.O, KeyModifiers.Control);
+    public static readonly KeyGesture SaveGesture = new(Key.S, KeyModifiers.Control);
+    public static readonly KeyGesture SaveAsGesture = new(Key.S, KeyModifiers.Control | KeyModifiers.Shift);
+    public static readonly KeyGesture ExportGesture = new(Key.E, KeyModifiers.Control);
+    public static readonly KeyGesture UndoGesture = new(Key.Z, KeyModifiers.Control);
+    public static readonly KeyGesture RedoGesture = new(Key.Y, KeyModifiers.Control);
 
     private async void OnClosingProject(object? sender, WindowClosingEventArgs e)
     {

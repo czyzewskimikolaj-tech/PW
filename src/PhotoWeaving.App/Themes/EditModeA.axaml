@@ -1,0 +1,112 @@
+<!-- Edit mode look, variant A: neutral surfaces, the mode shown by a coloured stripe and accent.
+     Photo (crop of the selected source) = amber, light chip with dark text; strips = blue, dark chip with white text,
+     so the modes also differ in lightness, not only in hue. Window classes editPhoto / editStrips come from MainWindow. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cv="using:PhotoWeaving.App.CanvasView">
+
+  <Styles.Resources>
+    <!-- Lines, text and handles on the dark surfaces: amber 7.6:1, blue 5.5:1 against Pw.Color.Panel. -->
+    <SolidColorBrush x:Key="Pw.ModeA.Photo" Color="#F2A93B" />
+    <SolidColorBrush x:Key="Pw.ModeA.Strips" Color="#5B9BFF" />
+    <!-- Mode chip in the top bar: text 9.2:1 (photo) and 4.8:1 (strips). -->
+    <SolidColorBrush x:Key="Pw.ModeA.PhotoChip" Color="#F2A93B" />
+    <SolidColorBrush x:Key="Pw.ModeA.PhotoChipText" Color="#141414" />
+    <SolidColorBrush x:Key="Pw.ModeA.StripsChip" Color="#2F6FD6" />
+    <SolidColorBrush x:Key="Pw.ModeA.StripsChipText" Color="#FFFFFF" />
+  </Styles.Resources>
+
+  <!-- Mode chip left of the tools. -->
+  <Style Selector="Border#ModeIndicator">
+    <Setter Property="Padding" Value="8,2,8,3" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Pw.Radius.Control}" />
+  </Style>
+  <Style Selector="Border#ModeIndicator TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector=".editPhoto Border#ModeIndicator">
+    <Setter Property="Background" Value="{DynamicResource Pw.ModeA.PhotoChip}" />
+  </Style>
+  <Style Selector=".editPhoto Border#ModeIndicator TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.PhotoChipText}" />
+  </Style>
+  <Style Selector=".editStrips Border#ModeIndicator">
+    <Setter Property="Background" Value="{DynamicResource Pw.ModeA.StripsChip}" />
+  </Style>
+  <Style Selector=".editStrips Border#ModeIndicator TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.StripsChipText}" />
+  </Style>
+
+  <!-- Active tool. -->
+  <Style Selector=".editPhoto ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Photo}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Photo}" />
+  </Style>
+  <Style Selector=".editStrips ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Strips}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Strips}" />
+  </Style>
+
+  <!-- Right panel: stripe along the left edge, header underline and title, section titles, slider values.
+       A Border with uneven border thickness draws no box shadow, so the 1 px divider becomes padding under the stripe. -->
+  <Style Selector=".editPhoto Border#RightPanelArea, .editStrips Border#RightPanelArea">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="1,0,0,0" />
+  </Style>
+  <Style Selector=".editPhoto Border#RightPanelArea">
+    <Setter Property="BoxShadow" Value="inset 3 0 0 0 #F2A93B" />
+  </Style>
+  <Style Selector=".editStrips Border#RightPanelArea">
+    <Setter Property="BoxShadow" Value="inset 3 0 0 0 #5B9BFF" />
+  </Style>
+  <Style Selector=".editPhoto Border#RightPanelArea Border.panelHeader">
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Photo}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+  </Style>
+  <Style Selector=".editStrips Border#RightPanelArea Border.panelHeader">
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Strips}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+  </Style>
+  <Style Selector=".editPhoto Border#RightPanelArea Border.panelHeader TextBlock, .editPhoto Border#RightPanelArea TextBlock.section">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Photo}" />
+  </Style>
+  <Style Selector=".editStrips Border#RightPanelArea Border.panelHeader TextBlock, .editStrips Border#RightPanelArea TextBlock.section">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Strips}" />
+  </Style>
+  <Style Selector=".editPhoto Border#RightPanelArea Slider /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{DynamicResource Pw.ModeA.Photo}" />
+  </Style>
+  <Style Selector=".editStrips Border#RightPanelArea Slider /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{DynamicResource Pw.ModeA.Strips}" />
+  </Style>
+
+  <!-- Left panel: the title of the list being edited and a stripe on its selected row. -->
+  <Style Selector=".editPhoto DockPanel#SourcesRoot TextBlock.section">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Photo}" />
+  </Style>
+  <Style Selector=".editStrips DockPanel#SetsRoot TextBlock.section">
+    <Setter Property="Foreground" Value="{DynamicResource Pw.ModeA.Strips}" />
+  </Style>
+  <Style Selector=".editPhoto DockPanel#SourcesRoot ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="inset 3 0 0 0 #F2A93B" />
+  </Style>
+  <Style Selector=".editStrips DockPanel#SetsRoot ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="inset 3 0 0 0 #5B9BFF" />
+  </Style>
+
+  <!-- Canvas: tool overlays and a frame around the canvas area in the mode colour. -->
+  <Style Selector=".editPhoto cv|PreviewCanvas">
+    <Setter Property="OverlayAccent" Value="{DynamicResource Pw.ModeA.Photo}" />
+  </Style>
+  <Style Selector=".editStrips cv|PreviewCanvas">
+    <Setter Property="OverlayAccent" Value="{DynamicResource Pw.ModeA.Strips}" />
+  </Style>
+  <Style Selector=".editPhoto Border#CanvasModeFrame">
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Photo}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector=".editStrips Border#CanvasModeFrame">
+    <Setter Property="BorderBrush" Value="{DynamicResource Pw.ModeA.Strips}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+</Styles>

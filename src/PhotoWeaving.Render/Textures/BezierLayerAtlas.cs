@@ -6,7 +6,8 @@ namespace PhotoWeaving.Render.Textures;
 /// Shadow sampling of one single Bézier strip as caster, already limited so blur + |offset| fits the strip's
 /// shadow limit: the shadow it casts on pixel p uses its edge at q = p − offset, ramped over <see cref="RampWidthPx"/>.
 /// </summary>
-public readonly record struct BezierCasterSample(double OffsetXPx, double OffsetYPx, double RampWidthPx);
+/// <param name="Casts">False: the strip casts no shadow (caster ramp 0).</param>
+public readonly record struct BezierCasterSample(double OffsetXPx, double OffsetYPx, double RampWidthPx, bool Casts = true);
 
 /// <summary>
 /// One decoded layer texel. <see cref="SignedDistancePx"/> = half width − distance to the polyline at the pixel centre

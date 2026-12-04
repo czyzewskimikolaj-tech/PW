@@ -24,11 +24,15 @@ public sealed class NumberFieldViewModel : ObservableObject
     private readonly Func<double> _read;
     private readonly Func<double, bool> _write;
     private readonly int _plainDecimals;
+    private readonly Func<double>? _default;
+    private int? _undoCountBeforeDrag;
+    private Project? _afterLastDrag;
 
     /// <param name="read">Current model value (relative length value, degrees or plain number).</param>
     /// <param name="write">Applies a model value; false when rejected (the editor shows why).</param>
+    /// <param name="defaultValue">Model value of a newly created object; null when the parameter has none (no reset).</param>
     public NumberFieldViewModel(PanelEditor editor, string labelKey, NumberKind kind, Func<double> read, Func<double, bool> write,
-        double sliderMinimum, double sliderMaximum, int plainDecimals = 2, bool hasSlider = true)
+        double sliderMinimum, double sliderMaximum, int plainDecimals = 2, bool hasSlider = true, Func<double>? defaultValue = null)
     {
         _editor = editor;
         _labelKey = labelKey;
@@ -39,6 +43,8 @@ public sealed class NumberFieldViewModel : ObservableObject
         SliderMinimum = sliderMinimum;
         SliderMaximum = sliderMaximum;
         HasSlider = hasSlider;
+        _default = defaultValue;
+        ResetCommand = new RelayCommand(ResetToDefault, () => _default is not null);
     }
 
     public NumberKind Kind { get; }
@@ -111,9 +117,39 @@ public sealed class NumberFieldViewModel : ObservableObject
         }
     }
 
-    public void BeginDrag() => _editor.BeginDrag();
+    /// <summary>Double click on the slider: <see cref="ResetToDefault"/>.</summary>
+    public RelayCommand ResetCommand { get; }
 
-    public void EndDrag() => _editor.EndDrag();
+    public bool HasDefault => _default is not null;
+
+    public void BeginDrag()
+    {
+        if (!_editor.IsDragging) _undoCountBeforeDrag = _editor.Owner.UndoCount;
+        _editor.BeginDrag();
+    }
+
+    public void EndDrag()
+    {
+        if (!_editor.IsDragging) return;
+        _editor.EndDrag();
+        // The press that started a double click may have moved the value; the reset takes that step back.
+        _afterLastDrag = _undoCountBeforeDrag is { } before && _editor.Owner.UndoCount == before + 1 ? _editor.Project : null;
+        _undoCountBeforeDrag = null;
+    }
+
+    /// <summary>
+    /// Sets the value a newly created object has, as one undo step. If the latest undo step is the change made by this
+    /// field's previous press (the first click of the double click), that step is undone first, so undo returns to the value
+    /// from before the double click.
+    /// </summary>
+    public void ResetToDefault()
+    {
+        if (_default is null || _editor.IsDragging) return;
+        if (_afterLastDrag is { } after && ReferenceEquals(_editor.Project, after)) _editor.Owner.Undo();
+        _afterLastDrag = null;
+        Value = _default();
+        Refresh();
+    }
 
     public void Refresh()
     {

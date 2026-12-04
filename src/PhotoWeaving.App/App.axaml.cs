@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using PhotoWeaving.App.Diagnostics;
 using PhotoWeaving.App.Localization;
+using PhotoWeaving.App.Themes;
 using PhotoWeaving.App.ViewModels;
 using PhotoWeaving.App.Views;
 using PhotoWeaving.App.Views.Dialogs;
@@ -15,7 +16,11 @@ public sealed class App : Application
     /// <summary>Command line of the current process; default when started by tests or the previewer.</summary>
     public static StartupOptions Startup { get; set; } = new(Software: false, ExitAfterMs: null);
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        EditModeTheme.Apply(this, EditModeTheme.FromEnvironment());
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

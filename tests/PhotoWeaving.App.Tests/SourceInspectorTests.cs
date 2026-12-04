@@ -112,7 +112,7 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
         Assert.Equal(centre.Y, moved.Y, 9);
         Assert.Equal(30m, source.X.FieldValue);
 
-        // Gesture helpers (TRN2): rotating and zooming about a pivot keep the pivot on the same source point.
+        // Gesture helpers: rotating and zooming about a pivot keep the pivot on the same source point.
         var pivot = SourceTransformMath.ToRelative(vm.Project.Canvas, 40, 170);
         foreach (var t in new[] { SourceTransformMath.RotateAbout(after.Transform, pivot, 25), SourceTransformMath.ZoomAbout(after.Transform, pivot, 1.7) })
         {
@@ -121,6 +121,28 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
             Assert.Equal(a.X, b.X, 9);
             Assert.Equal(a.Y, b.Y, 9);
         }
+    });
+
+    [Fact]
+    public void Slider_reset_restores_the_framing_of_a_new_source() => WithPanels(300, 200, 400, 300, (vm, panels, id) =>
+    {
+        var source = Select(vm, panels, id);
+        var initial = vm.Project.Sources[0].Transform;
+        source.X.FieldValue = 50m;
+        source.Y.FieldValue = -20m;
+        source.Scale.FieldValue = 150m;
+        source.Rotation.FieldValue = 10m;
+        int before = vm.UndoCount;
+
+        foreach (var f in new[] { source.Rotation, source.X, source.Y, source.Scale }) f.ResetCommand.Execute(null);
+
+        Assert.Equal(before + 4, vm.UndoCount);
+        var t = vm.Project.Sources[0].Transform;
+        Assert.Equal(initial.Offset, t.Offset);
+        Assert.Equal(initial.RotationDeg, t.RotationDeg);
+        Assert.Equal(initial.Scale, t.Scale, 9);
+        Assert.True(vm.Undo());
+        Assert.Equal(150, SourceTransformMath.MagnificationPercent(vm.Project.Canvas, vm.Project.Sources[0]), 9);
     });
 
     [Fact]
@@ -216,7 +238,7 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
         source.Rotation.FieldValue = -123.4m;
         PanelsTests.Settle(window);
         using (var frame = window.CaptureRenderedFrame())
-            frame?.Save(Path.Combine(Ui.SnapshotDir(), $"TRN1-source-{language}.png"), PngBitmapEncoderOptions.Default);
+            frame?.Save(Path.Combine(Ui.SnapshotDir(), $"source-inspector-{language}.png"), PngBitmapEncoderOptions.Default);
 
         var scroll = window.RightPanelSlot.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "InspectorScroll");
         var content = (Control)scroll.Content!;
@@ -251,14 +273,14 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
     {
         SourceId id = default;
         vm.ApplyEdit(p => ProjectEdits.AddSource(ProjectEdits.SetCanvas(p, Core.Model.Canvas.TryCreate(canvasW, canvasH).Canvas!),
-            sourceW, sourceH, new SourceFileRef(Path.Combine(Path.GetTempPath(), "trn1-source.jpg")), out id));
+            sourceW, sourceH, new SourceFileRef(Path.Combine(Path.GetTempPath(), "inspected.jpg")), out id));
         return id;
     }
 
     private static void WithPanels(int canvasW, int canvasH, int sourceW, int sourceH,
         Action<ProjectViewModel, PanelsViewModel, SourceId> body) => Ui.Run(() =>
     {
-        var root = Directory.CreateTempSubdirectory("pw-trn1-");
+        var root = Directory.CreateTempSubdirectory("pw-inspector-");
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new PanelsTests.NoDialogs());
         var panels = new PanelsViewModel(vm);
         try
@@ -278,7 +300,7 @@ public sealed class SourceInspectorTests(ITestOutputHelper output)
     private static void WithWindow(string language, Action<MainWindow, ProjectViewModel, PanelsViewModel, SourceId> body) => Ui.Run(() =>
     {
         Localizer.Instance.SetCulture(CultureInfo.GetCultureInfo(language));
-        var root = Directory.CreateTempSubdirectory("pw-trn1-");
+        var root = Directory.CreateTempSubdirectory("pw-inspector-");
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new PanelsTests.NoDialogs());
         var window = new MainWindow { Width = 1366, Height = 768 - 40 - 23 };
         window.AttachProject(vm);

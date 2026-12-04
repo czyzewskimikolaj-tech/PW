@@ -86,6 +86,22 @@ internal static class LayoutInspector
     private static bool InStatusBar(TextBlock text) =>
         text.GetVisualAncestors().OfType<Control>().Any(a => a.Name == StatusBarName);
 
+    /// <summary>Name of the detail line of a set row (type, angle, photos), shortened on purpose like the status bar.</summary>
+    internal const string SetDetailName = "SetDetailText";
+
+    /// <summary>
+    /// A text shortened on purpose: one line with an ellipsis whose whole text is in a tooltip, either its own in the
+    /// status bar or the one of its list row for the set detail line.
+    /// </summary>
+    internal static bool TrimmedOnPurpose(TextBlock text)
+    {
+        if (text.TextTrimming == TextTrimming.None || text.TextWrapping != TextWrapping.NoWrap) return false;
+        if (InStatusBar(text)) return ToolTip.GetTip(text) as string == text.Text;
+        return text.Name == SetDetailName
+               && text.GetVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { } row
+               && ToolTip.GetTip(row) is string tip && tip.Contains(text.Text!, StringComparison.Ordinal);
+    }
+
     /// <summary>Checks one text; returns the rectangle its lines cover in its own coordinates, or null when it has no room.</summary>
     private static Rect? CheckText(TextBlock text, List<string> problems)
     {
@@ -96,8 +112,7 @@ internal static class LayoutInspector
         }
         var layout = text.TextLayout;
         var inner = text.Bounds.Size.Deflate(text.Padding);
-        // Only the status bar shortens a text on purpose: one line at the window edge, the whole text in its tooltip.
-        if (layout.TextLines.Any(line => line.HasCollapsed) && !(InStatusBar(text) && ToolTip.GetTip(text) as string == text.Text))
+        if (layout.TextLines.Any(line => line.HasCollapsed) && !TrimmedOnPurpose(text))
             problems.Add($"{Describe(text)} is trimmed to {inner.Width:0.#} DIP");
         // A wrapped line keeps the space it broke at; that space is not drawn, so it does not count.
         var width = text.TextWrapping == TextWrapping.NoWrap ? layout.WidthIncludingTrailingWhitespace : layout.Width;

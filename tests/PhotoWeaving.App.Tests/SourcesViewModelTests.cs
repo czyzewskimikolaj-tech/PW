@@ -30,7 +30,7 @@ public sealed class SourcesViewModelTests
 
         var model = Assert.Single(w.Vm.Project.Sources);
         Assert.Equal((2400, 1600), (model.WidthPx, model.HeightPx));
-        Assert.Equal((2400, 1600), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         Assert.Equal(hash, model.File.Fingerprint!.Sha256);
         var proxy = w.Sources.GetProxy(model.Id);
         Assert.NotNull(proxy);
@@ -55,7 +55,7 @@ public sealed class SourcesViewModelTests
     });
 
     [Fact]
-    public void Importing_several_files_is_one_undo_step_that_also_sets_the_canvas() => ProjectWorld.Run(async w =>
+    public void Importing_several_files_is_one_undo_step_that_keeps_the_default_canvas() => ProjectWorld.Run(async w =>
     {
         var first = w.WriteImage("a.png", 320, 200, 255, 0, 0);
         var second = w.WriteImage("b.png", 200, 300, 0, 0, 255);
@@ -65,7 +65,7 @@ public sealed class SourcesViewModelTests
         await w.UntilReady(2);
 
         Assert.Equal(undoBefore + 1, w.Vm.UndoCount);
-        Assert.Equal((320, 200), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         Assert.Equal(new[] { first, second }, w.Vm.Project.Sources.Select(s => s.File.Path));
         Assert.Equal(new[] { 1, 2 }, w.Sources.Items.Select(i => i.Number));
 
@@ -78,9 +78,22 @@ public sealed class SourcesViewModelTests
 
         Assert.True(w.Vm.Redo());
         Assert.Equal(2, w.Vm.Project.Sources.Count);
-        Assert.Equal((320, 200), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
+        Assert.Equal((ProjectViewModel.DefaultCanvasWidthPx, ProjectViewModel.DefaultCanvasHeightPx), (w.Vm.Project.Canvas.WidthPx, w.Vm.Project.Canvas.HeightPx));
         await w.UntilReady(2);
         Assert.All(w.Vm.Project.Sources, s => Assert.NotNull(w.Sources.GetProxy(s.Id)));
+    });
+
+    [Fact]
+    public void Importing_the_first_source_keeps_a_canvas_set_by_the_user() => ProjectWorld.Run(async w =>
+    {
+        var canvas = Canvas.TryCreate(1200, 1500, 150).Canvas!;
+        Assert.True(w.Vm.ApplyEdit(ProjectEdits.SetCanvas(w.Vm.Project, canvas)));
+
+        await w.ImportAsync(w.WriteImage("a.png", 320, 200, 255, 0, 0));
+        await w.UntilReady(1);
+
+        Assert.Single(w.Vm.Project.Sources);
+        Assert.Equal(canvas, w.Vm.Project.Canvas);
     });
 
     [Theory]
@@ -243,6 +256,123 @@ public sealed class SourcesViewModelTests
         Assert.Equal(undoCount, w.Vm.UndoCount);
         Assert.Empty(w.Dialogs.Messages);
     });
+
+    [Fact]
+    public void Each_ready_source_gets_a_thumbnail_of_its_proxy_and_none_before() => ProjectWorld.Run(async w =>
+    {
+        var wide = w.WriteImage("wide.png", 320, 200, 200, 40, 40);
+        var tall = w.WriteImage("tall.png", 200, 300, 40, 40, 200);
+        await w.ImportAsync(wide, tall);
+        Assert.All(w.Sources.Items.Where(i => w.Sources.GetProxy(i.Id) is null), i => Assert.Null(i.Thumbnail));
+        await w.UntilReady(2);
+        // A fresh snapshot of the same proxy keeps the thumbnail; a different proxy replaces and releases it.
+        var item = w.Sources.Items[0];
+        var proxy = w.Sources.GetProxy(item.Id)!;
+        var first = item.Thumbnail!;
+        item.ShowThumbnailOf(proxy);
+        Assert.Same(first, item.Thumbnail);
+        Assert.False(first.IsDisposed);
+        item.ShowThumbnailOf(w.Sources.GetProxy(w.Sources.Items[1].Id));
+        Assert.NotSame(first, item.Thumbnail);
+        Assert.True(first.IsDisposed);
+        item.ShowThumbnailOf(proxy);
+
+        var (a, b) = (w.Sources.Items[0].Thumbnail!, w.Sources.Items[1].Thumbnail!);
+        Assert.Equal((32, 20), (a.Width, a.Height));
+        Assert.Equal((21, 32), (b.Width, b.Height));
+        Assert.True(ThumbnailHas(a, 200, 40, 40), "Thumbnail of wide.png is not red");
+        Assert.True(ThumbnailHas(b, 40, 40, 200), "Thumbnail of tall.png is not blue");
+
+    });
+
+    [Fact]
+    public void Removing_a_source_releases_its_thumbnail_and_undo_redo_leaves_no_live_thumbnail_behind() => ProjectWorld.Run(async w =>
+    {
+        var seen = new List<SourceThumbnail>();
+        void AssertOnlyShownAreLive(string step)
+        {
+            var shown = w.Sources.Items.Select(i => i.Thumbnail).OfType<SourceThumbnail>().ToList();
+            seen.AddRange(shown.Except(seen));
+            Assert.All(seen, t => Assert.True(shown.Contains(t) != t.IsDisposed,
+                $"{step}: a thumbnail is live without its row, or shown but disposed"));
+        }
+        Task UntilThumbnails(int count, string step) => UiAsync.Until(
+            () => w.Sources.Items.Count == count && w.Sources.Items.All(i => i.Thumbnail is not null), $"thumbnails after {step}");
+
+        await w.ImportAsync(w.WriteImage("a.png", 320, 200, 255, 0, 0), w.WriteImage("b.png", 320, 200, 0, 0, 255));
+        await w.UntilReady(2);
+        AssertOnlyShownAreLive("import");
+        var first = w.Sources.Items[0];
+        var thumbnail = first.Thumbnail!;
+
+        Assert.False(w.Sources.RemoveSelectedCommand.CanExecute(null));
+        w.Sources.SelectedItem = first;
+        Assert.True(w.Sources.RemoveSelectedCommand.CanExecute(null));
+        var undoBefore = w.Vm.UndoCount;
+        w.Sources.RemoveSelectedCommand.Execute(null);
+        Assert.Equal(undoBefore + 1, w.Vm.UndoCount);
+        Assert.DoesNotContain(first, w.Sources.Items);
+        Assert.Null(w.Sources.SelectedItem);
+        Assert.False(w.Sources.RemoveSelectedCommand.CanExecute(null));
+        Assert.True(thumbnail.IsDisposed);
+        Assert.Null(first.Thumbnail);
+        AssertOnlyShownAreLive("remove");
+
+        Assert.True(w.Vm.Undo());
+        await UntilThumbnails(2, "undoing the removal");
+        AssertOnlyShownAreLive("undo remove");
+        Assert.True(w.Vm.Redo());
+        Assert.Single(w.Sources.Items);
+        AssertOnlyShownAreLive("redo remove");
+
+        Assert.True(w.Vm.Undo());
+        await UntilThumbnails(2, "undoing the removal again");
+        Assert.True(w.Vm.Undo());
+        Assert.Empty(w.Sources.Items);
+        AssertOnlyShownAreLive("undo import");
+        Assert.True(w.Vm.Redo());
+        await UntilThumbnails(2, "redoing the import");
+        AssertOnlyShownAreLive("redo import");
+        Assert.True(seen.Count > 2, $"Only {seen.Count} thumbnails were created");
+
+        await w.Vm.DisposeAsync();
+        Assert.All(seen, t => Assert.True(t.IsDisposed, "A thumbnail is live after the project was closed"));
+    });
+
+    [Fact]
+    public void Undoing_a_relink_to_a_missing_file_shows_the_placeholder_again() => ProjectWorld.Run(async w =>
+    {
+        var source = w.WriteImage(Path.Combine("in", "photo.png"), 320, 200, 10, 200, 10);
+        await w.ImportAsync(source);
+        await w.UntilReady(1);
+        var item = Assert.Single(w.Sources.Items);
+        var before = item.Thumbnail!;
+        var copy = w.PathIn("elsewhere", "photo.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(source, copy);
+        File.Delete(source);
+        w.Dialogs.RelinkTarget = copy;
+        await w.Sources.RelinkAsync(item);
+        await w.UntilReady(1);
+        await UiAsync.Until(() => item.Thumbnail is not null, "thumbnail after relinking");
+        Assert.True(before.IsDisposed);
+        var relinked = item.Thumbnail!;
+
+        Assert.True(w.Vm.Undo());
+        await UiAsync.Until(() => item.State == SourceItemState.Missing, "missing state after undo");
+        Assert.Null(item.Thumbnail);
+        Assert.True(relinked.IsDisposed);
+    });
+
+    /// <summary>Centre pixel of the thumbnail bitmap (premultiplied RGBA) is the flat colour of an opaque source.</summary>
+    private static bool ThumbnailHas(SourceThumbnail thumbnail, byte r, byte g, byte b)
+    {
+        using var frame = ((Avalonia.Media.Imaging.WriteableBitmap)thumbnail.Image!).Lock();
+        var px = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(
+            frame.Address + thumbnail.Height / 2 * frame.RowBytes + thumbnail.Width / 2 * 4, px, 0, 4);
+        return Math.Abs(px[0] - r) <= 3 && Math.Abs(px[1] - g) <= 3 && Math.Abs(px[2] - b) <= 3 && px[3] == 255;
+    }
 
     /// <summary>Holds inspection (and hashing) of matching files on the worker thread until released.</summary>
     private sealed class HashGate : IDisposable

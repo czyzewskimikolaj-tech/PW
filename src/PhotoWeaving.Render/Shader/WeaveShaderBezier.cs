@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using PhotoWeaving.Core.Collections;
 using PhotoWeaving.Core.Geometry;
 using PhotoWeaving.Render.Textures;
@@ -8,7 +7,8 @@ namespace PhotoWeaving.Render.Shader;
 
 public sealed partial class WeaveShader
 {
-    private readonly ConcurrentBag<(BezierLayerAtlasBaker Baker, BezierLayerAtlas Atlas)> _bakers = new();
+    private readonly BezierBakePool _bakePool;
+    private BezierCasterSample[]? _casters;
     private TilePlan? _plan;
     private readonly object _planLock = new();
 
@@ -26,21 +26,28 @@ public sealed partial class WeaveShader
             lock (_planLock)
             {
                 if (_plan is not null) return _plan;
-                var (baker, atlas) = RentBaker();
+                var (baker, buffers) = RentBaker();
                 try { _plan = baker.Plan(); }
-                finally { _bakers.Add((baker, atlas)); }
+                finally { _bakePool.Return(buffers); }
                 return _plan;
             }
         }
     }
 
-    private (BezierLayerAtlasBaker, BezierLayerAtlas) RentBaker()
+    private (BezierLayerAtlasBaker, BezierBakeBuffers) RentBaker()
     {
-        if (_bakers.TryTake(out var b)) return b;
-        var casters = _scene.ShadowOn
-            ? _scene.Beziers.Select(s => new BezierCasterSample(s.Shadow.OffsetX, s.Shadow.OffsetY, s.Shadow.RampWidth)).ToArray()
-            : null;
-        return (new BezierLayerAtlasBaker(_scene.BezierIndex!, casters, LayerOptions), new BezierLayerAtlas());
+        if (_scene.ShadowOn)
+            _casters ??= _scene.Beziers.Select(s => new BezierCasterSample(s.Shadow.OffsetX, s.Shadow.OffsetY, s.Shadow.RampWidth, s.CastsShadow)).ToArray();
+        var buffers = _bakePool.Rent();
+        try
+        {
+            return (new BezierLayerAtlasBaker(_scene.BezierIndex!, _casters, LayerOptions, buffers.Scratch), buffers);
+        }
+        catch
+        {
+            _bakePool.Return(buffers);
+            throw;
+        }
     }
 
     /// <summary>Parts of <paramref name="rect"/> inside one plan tile each.</summary>
@@ -61,23 +68,29 @@ public sealed partial class WeaveShader
     /// </summary>
     internal BezierTileLayers BakeLayers(TileRect piece, PlannedTile tile, List<IDisposable> owned)
     {
-        var (baker, atlas) = RentBaker();
-        var planned = tile with { Rect = piece };
-        var capacity = LayerOptions.CapacityAt(tile.Size);
+        var (baker, buffers) = RentBaker();
         var slots = 0;
-        for (var pass = 0; pass < planned.Passes; pass++)
+        try
         {
-            var bake = baker.Bake(planned, pass, atlas, pass * capacity);
-            if (bake.SlotCount == 0) break;
-            slots = pass * capacity + bake.SlotCount;
-            if (bake.SlotCount < capacity) break;
+            var planned = tile with { Rect = piece };
+            var capacity = LayerOptions.CapacityAt(tile.Size);
+            for (var pass = 0; pass < planned.Passes; pass++)
+            {
+                var bake = baker.Bake(planned, pass, buffers.Atlas, pass * capacity);
+                if (bake.SlotCount == 0) break;
+                slots = pass * capacity + bake.SlotCount;
+                if (bake.SlotCount < capacity) break;
+            }
         }
-        var layers = new BezierTileLayers(this, baker, atlas, piece, tile.Size, slots);
+        catch
+        {
+            _bakePool.Return(buffers);
+            throw;
+        }
+        var layers = new BezierTileLayers(_bakePool, buffers, piece, tile.Size, slots);
         owned.Add(layers);
         return layers;
     }
-
-    internal void Return(BezierLayerAtlasBaker baker, BezierLayerAtlas atlas) => _bakers.Add((baker, atlas));
 
     /// <summary><paramref name="v"/> with the Bézier layers of <paramref name="block"/>; unchanged without any.</summary>
     internal ShaderVariant WithLayers(ShaderVariant v, TileRect block, BezierTileLayers layers)
@@ -108,12 +121,12 @@ public sealed partial class WeaveShader
     }
 }
 
-/// <summary>Layer atlases of one tile as shader children; returns the atlas to the pool when disposed.</summary>
+/// <summary>
+/// Layer atlases of one tile as shader children. The used rows are copied into images and the strip ids of the slots
+/// into a compact array, so the bake buffers go back to the pool as soon as the layers are built.
+/// </summary>
 internal sealed class BezierTileLayers : IDisposable
 {
-    private readonly WeaveShader _owner;
-    private readonly BezierLayerAtlasBaker _baker;
-    private BezierLayerAtlas? _atlas;
     private readonly SKImage? _identityImage;
     private readonly SKImage? _distanceImage;
     private readonly byte[] _identity;
@@ -127,20 +140,43 @@ internal sealed class BezierTileLayers : IDisposable
     public SKShader? Identity { get; }
     public SKShader? Distance { get; }
 
-    public BezierTileLayers(WeaveShader owner, BezierLayerAtlasBaker baker, BezierLayerAtlas atlas, TileRect tile, int size, int slots)
+    public BezierTileLayers(BezierBakePool pool, BezierBakeBuffers buffers, TileRect tile, int size, int slots)
     {
-        (_owner, _baker, _atlas, _tile, Size, SlotCount) = (owner, baker, atlas, tile, size, slots);
-        var cols = BezierLayerAtlas.Width / size;
-        var rows = Math.Max(1, (slots + cols - 1) / cols) * size;
-        _identity = atlas.Pixels(BezierLayerTexture.Identity)[..(BezierLayerAtlas.Width * rows * BezierLayerAtlas.BytesPerTexel)].ToArray();
-        if (slots == 0) return;
-        _identityImage = atlas.ToImage(BezierLayerTexture.Identity, rows);
-        _distanceImage = atlas.ToImage(BezierLayerTexture.Distance, rows);
-        var nearest = new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None);
-        Identity = _identityImage.ToRawShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, nearest);
-        Distance = _distanceImage.ToRawShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, nearest);
-        _owner.Return(_baker, _atlas);
-        _atlas = null;
+        (_tile, Size, SlotCount) = (tile, size, slots);
+        try
+        {
+            var atlas = buffers.Atlas;
+            _identity = SlotIds(atlas.Pixels(BezierLayerTexture.Identity), size, slots);
+            if (slots == 0) return;
+            var cols = BezierLayerAtlas.Width / size;
+            var rows = (slots + cols - 1) / cols * size;
+            _identityImage = atlas.ToImage(BezierLayerTexture.Identity, rows);
+            _distanceImage = atlas.ToImage(BezierLayerTexture.Distance, rows);
+            var nearest = new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None);
+            Identity = _identityImage.ToRawShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, nearest);
+            Distance = _distanceImage.ToRawShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, nearest);
+        }
+        finally
+        {
+            pool.Return(buffers);
+        }
+    }
+
+    /// <summary>Strip id byte of every texel of the first <paramref name="slots"/> slots, slot by slot, row by row.</summary>
+    private static byte[] SlotIds(ReadOnlySpan<byte> identity, int size, int slots)
+    {
+        var ids = new byte[slots * size * size];
+        for (var k = 0; k < slots; k++)
+        {
+            var (ox, oy) = BezierLayerAtlas.SlotOrigin(k, size);
+            for (var y = 0; y < size; y++)
+            {
+                var src = ((oy + y) * BezierLayerAtlas.Width + ox) * BezierLayerAtlas.BytesPerTexel;
+                var dst = (k * size + y) * size;
+                for (var x = 0; x < size; x++) ids[dst + x] = identity[src + x * BezierLayerAtlas.BytesPerTexel];
+            }
+        }
+        return ids;
     }
 
     /// <summary>Most layers on one pixel of <paramref name="block"/> and the list indices in its slots.</summary>
@@ -150,14 +186,13 @@ internal sealed class BezierTileLayers : IDisposable
         var layers = 0;
         for (var k = 0; k < SlotCount; k++)
         {
-            var (ox, oy) = BezierLayerAtlas.SlotOrigin(k, Size);
             var any = false;
             for (var y = block.Y - _tile.Y; y < block.Y - _tile.Y + block.Height; y++)
             {
-                var row = ((oy + y) * BezierLayerAtlas.Width + ox) * BezierLayerAtlas.BytesPerTexel;
+                var row = (k * Size + y) * Size;
                 for (var x = block.X - _tile.X; x < block.X - _tile.X + block.Width; x++)
                 {
-                    var id = _identity[row + x * BezierLayerAtlas.BytesPerTexel];
+                    var id = _identity[row + x];
                     if (id == 0) continue;
                     any = true;
                     strips.Add(id - 1);
@@ -175,7 +210,5 @@ internal sealed class BezierTileLayers : IDisposable
         Distance?.Dispose();
         _identityImage?.Dispose();
         _distanceImage?.Dispose();
-        if (_atlas is not null) _owner.Return(_baker, _atlas);
-        _atlas = null;
     }
 }

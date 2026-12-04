@@ -27,7 +27,11 @@ public partial class NumberFieldView : UserControl
 
     private NumberFieldViewModel? Model => DataContext as NumberFieldViewModel;
 
-    private void OnSliderPressed(object? sender, PointerPressedEventArgs e) => Model?.BeginDrag();
+    private void OnSliderPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // Handled by SliderReset: the double click reset the value and must not open a drag group.
+        if (!e.Handled) Model?.BeginDrag();
+    }
 
     private void OnFieldPressed(object? sender, PointerPressedEventArgs e)
     {

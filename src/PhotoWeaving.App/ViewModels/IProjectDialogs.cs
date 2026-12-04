@@ -54,4 +54,7 @@ public interface IProjectDialogs
 
     /// <summary>True when the listed existing files may be replaced by the export.</summary>
     Task<bool> ConfirmOverwriteAsync(IReadOnlyList<string> fileNames);
+
+    /// <summary>True when the cache files the open project does not use may be deleted.</summary>
+    Task<bool> ConfirmClearUnusedCacheAsync();
 }

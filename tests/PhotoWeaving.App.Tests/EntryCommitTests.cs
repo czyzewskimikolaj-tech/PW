@@ -131,6 +131,35 @@ public sealed class EntryCommitTests
         Assert.Equal(before + 1, vm.UndoCount);
     });
 
+    [Fact]
+    public void Preset_colour_is_one_undoable_step_and_updates_the_hex_field() => WithWindow((window, vm, panels, _) =>
+    {
+        var picker = window.RightPanelSlot.GetVisualDescendants().OfType<Views.Inspector.ColorSwatchPicker>()
+            .Single(p => p.Name == "BackgroundSwatch");
+        var box = window.RightPanelSlot.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "BackgroundHexBox");
+        var original = vm.Project.Background.Color;
+        int before = vm.UndoCount;
+        Assert.Contains("#1A1A1A", Views.Inspector.ColorSwatchPicker.Presets);
+
+        picker.Pick("#1A1A1A");
+        PanelsTests.Settle(window);
+        Assert.Equal(new ColorRgb8(0x1A, 0x1A, 0x1A), vm.Project.Background.Color);
+        Assert.Equal(before + 1, vm.UndoCount);
+        Assert.Equal("#1A1A1A", box.Text);
+        Assert.False(panels.Editor.HasError);
+
+        picker.Pick("#1A1A1A");
+        Assert.Equal(before + 1, vm.UndoCount);
+
+        Assert.True(vm.Undo());
+        PanelsTests.Settle(window);
+        Assert.Equal(original, vm.Project.Background.Color);
+        Assert.Equal(BackgroundEditorViewModel.Format(original), picker.ColorHex);
+        Assert.True(vm.Redo());
+        PanelsTests.Settle(window);
+        Assert.Equal("#1A1A1A", picker.ColorHex);
+    });
+
     // ---- A typed entry reaches the current project before window commands ----
 
     [Fact]

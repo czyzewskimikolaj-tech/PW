@@ -50,7 +50,7 @@ public interface ICanvasTool : IDisposable
     void DrawOverlay(DrawingContext context, CanvasOverlayStyle style);
 }
 
-/// <summary>Brushes of tool overlays from the theme tokens (UI0): accent line with a dark halo, light handle fill and outline, error colour.</summary>
+/// <summary>Brushes of tool overlays from the theme tokens: accent line with a dark halo, light handle fill and outline, error colour.</summary>
 public sealed class CanvasOverlayStyle(Color accent, Color fill, Color halo, Color error)
 {
     public IBrush Accent { get; } = new SolidColorBrush(accent);

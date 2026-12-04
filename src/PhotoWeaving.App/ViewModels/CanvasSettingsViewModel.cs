@@ -244,24 +244,38 @@ public sealed class CanvasSettingsViewModel : ObservableObject
 
     private void Apply(Canvas next)
     {
+        if (TryApply(next) is { } error)
+        {
+            _editor.Reject(error);
+            RaiseSize();
+        }
+    }
+
+    /// <summary>
+    /// Sets the canvas to <paramref name="widthPx"/> × <paramref name="heightPx"/> at the current DPI as one undo step, with
+    /// the checks and messages of this panel. Returns the explanation of a rejection, or null when applied or unchanged.
+    /// </summary>
+    public string? TrySetPixelSize(long widthPx, long heightPx)
+    {
+        var request = Canvas.TryCreate(widthPx, heightPx, Canvas.Dpi);
+        return request.IsValid ? TryApply(request.Canvas!) : Explain(request);
+    }
+
+    private string? TryApply(Canvas next)
+    {
         var p = _editor.Project;
-        if (next == p.Canvas) return;
+        if (next == p.Canvas) return null;
         var c = CultureInfo.CurrentCulture;
         var overStrips = ProjectEdits.SetsOverStripLimit(p, next);
         if (overStrips.Count > 0)
-        {
-            _editor.Reject(string.Format(c, Localizer.Instance["Canvas_Error_StripLimit"], SetNames(overStrips), StripLimits.MaxStripsPerSet));
-            RaiseSize();
-            return;
-        }
+            return string.Format(c, Localizer.Instance["Canvas_Error_StripLimit"], SetNames(overStrips), StripLimits.MaxStripsPerSet);
         var overTable = ProjectEdits.SetsOverTableError(p, next);
         if (overTable.Count > 0)
-        {
-            _editor.Reject(string.Format(c, Localizer.Instance["Canvas_Error_TableError"], SetNames(overTable), GuideTable.MaxAllowedErrorPx));
-            RaiseSize();
-            return;
-        }
-        if (!_editor.Apply(q => ProjectEdits.SetCanvas(q, next))) RaiseSize();
+            return string.Format(c, Localizer.Instance["Canvas_Error_TableError"], SetNames(overTable), GuideTable.MaxAllowedErrorPx);
+        if (_editor.Apply(q => ProjectEdits.SetCanvas(q, next))) return null;
+        var error = _editor.Error;
+        _editor.ClearError();
+        return error;
     }
 
     private string SetNames(IEnumerable<StripSetId> ids) =>

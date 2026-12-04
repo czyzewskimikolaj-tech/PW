@@ -17,9 +17,9 @@
     <Grid ColumnDefinitions="*,4,*" RowDefinitions="Auto,4,Auto" Margin="0,4,0,0">
       <Button x:Name="FillButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
               Content="{l:Tr SourceInspector_Fill}" ToolTip.Tip="{l:Tr SourceInspector_Fill_Tip}" Command="{Binding FillCommand}" />
-      <Button x:Name="FitButton" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+      <Button x:Name="FitButton" Grid.Row="2" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
               Content="{l:Tr SourceInspector_Fit}" ToolTip.Tip="{l:Tr SourceInspector_Fit_Tip}" Command="{Binding FitCommand}" />
-      <Button x:Name="ResetButton" Grid.Row="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+      <Button x:Name="ResetButton" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
               Content="{l:Tr SourceInspector_Reset}" ToolTip.Tip="{l:Tr SourceInspector_Reset_Tip}" Command="{Binding ResetCommand}" />
     </Grid>
   </StackPanel>

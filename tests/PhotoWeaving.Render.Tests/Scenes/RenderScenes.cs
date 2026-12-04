@@ -111,7 +111,7 @@ public static class RenderScenes
     private static readonly Lazy<IReadOnlyList<RenderScene>> AllScenes = new(() =>
     [
         StraightAngled(), Sine(), Guide(), ThreeBeziersWithSet(), ThreeBeziersAlphaEdge(), SelfCrossing(), ManualOverride(),
-        GapZeroSameSource(), FourSets(), FourSetsOverrides(), OverrideCycle(),
+        GapZeroSameSource(), FourSets(), FourSetsOverrides(), OverrideCycle(), FourSetsPartialShadow(), ThreeBeziersPartialShadow(),
     ]);
 
     private static SceneBuilder NewBuilder(out SourceId a, out SourceId b, out SourceId c)
@@ -260,6 +260,29 @@ public static class RenderScenes
             return ProjectEdits.SetOverride(p, new StripPair(S(2), S(0)), S(0));
         });
         return builder.Build(nameof(OverrideCycle));
+    }
+
+    /// <summary><see cref="FourSets"/> with the shadow switched off for the second and the fourth set.</summary>
+    public static RenderScene FourSetsPartialShadow() => FourSets().With(p =>
+    {
+        p = ProjectEdits.SetStripSetCastsShadow(p, p.StripSets[1].Id, false);
+        return ProjectEdits.SetStripSetCastsShadow(p, p.StripSets[3].Id, false);
+    }) with { Name = nameof(FourSetsPartialShadow) };
+
+    /// <summary><see cref="ThreeBeziersWithSet"/> with the shadow switched off for the set and the middle Bézier strip.</summary>
+    public static RenderScene ThreeBeziersPartialShadow() => ThreeBeziersWithSet().With(p =>
+    {
+        p = ProjectEdits.SetStripSetCastsShadow(p, p.StripSets[0].Id, false);
+        return ProjectEdits.SetBezierStripCastsShadow(p, p.BezierStrips[1].Id, false);
+    }) with { Name = nameof(ThreeBeziersPartialShadow) };
+
+    /// <summary>Two wide single Bézier strips crossing at the centre, nothing else: the upper one is the only possible caster.</summary>
+    public static RenderScene TwoBeziersCrossing()
+    {
+        var builder = NewBuilder(out var a, out var b, out _);
+        builder.Bezier(0.12, a, (-0.45, -0.2), (-0.15, -0.1), (0.15, 0.1), (0.45, 0.2));
+        builder.Bezier(0.12, b, (-0.3, 0.3), (-0.1, 0.1), (0.1, -0.1), (0.3, -0.3));
+        return builder.Build(nameof(TwoBeziersCrossing));
     }
 
     /// <summary>All scenes, built once (records and source images are immutable).</summary>

@@ -111,7 +111,9 @@ public sealed partial class HardcodedTextTests
                     foreach (var shown in windows) LanguageSwitchWindowsTests.Settle(shown);
                     var culture = CultureInfo.GetCultureInfo(step);
                     Assert.Equal(culture, Localizer.Instance.Culture);
-                    var texts = new TextCatalog(culture, [.. userData, .. w.Vm.Export.Targets.Select(t => t.FileName)]);
+                    // Unnamed sets must show the default name of the language now in use, so only that one is allowed.
+                    var texts = new TextCatalog(culture, [.. userData, .. w.Vm.Export.Targets.Select(t => t.FileName),
+                        .. w.Vm.Project.StripSets.Select(s => PanelEditor.DefaultSetTitle(s.Number))]);
                     var shownTexts = new List<string>();
                     // Two inspector states: the first source selected, then the first strip set.
                     w.Sources.SelectedItem = w.Sources.Items[0];

@@ -18,6 +18,7 @@ public sealed class OverridesViewModel : ObservableObject, IDisposable
     private readonly ProjectViewModel _project;
     private BrushMode _mode = BrushMode.Up;
     private double _radiusDip = DefaultRadiusDip;
+    private RelayCommand? _resetRadius;
     private bool _isShown;
     private int _count;
     private bool _disposed;
@@ -69,6 +70,9 @@ public sealed class OverridesViewModel : ObservableObject, IDisposable
             if (SetField(ref _radiusDip, Math.Clamp(Math.Round(value), MinRadiusDip, MaxRadiusDip))) OnPropertyChanged(nameof(RadiusText));
         }
     }
+
+    /// <summary>Double click on the radius slider: back to <see cref="DefaultRadiusDip"/>.</summary>
+    public RelayCommand ResetRadiusCommand => _resetRadius ??= new RelayCommand(() => RadiusDip = DefaultRadiusDip);
 
     public string RadiusText => _radiusDip.ToString("0", CultureInfo.CurrentCulture);
 

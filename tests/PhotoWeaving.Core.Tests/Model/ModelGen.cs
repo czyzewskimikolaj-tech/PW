@@ -88,6 +88,9 @@ internal static class ModelGen
         Gen.Const(When("AddStripSet", ProjectEdits.CanAddStripSet, p => ProjectEdits.AddStripSet(p, out _))),
         Index.Select(i => When($"RemoveStripSet({i})", p => p.StripSets.Count > 0,
             p => ProjectEdits.RemoveStripSet(p, Pick(p.StripSets, i).Id))),
+        Gen.Select(Index, Gen.OneOf<string?>(null, "Tło", "set \"A\" / ż", new string('x', StripSet.MaxNameLength)), (i, name) =>
+            When($"RenameStripSet({i}, {name})", p => p.StripSets.Count > 0,
+                p => ProjectEdits.RenameStripSet(p, Pick(p.StripSets, i).Id, name))),
         Gen.Select(Index, PositiveLength, (i, w) => When($"SetStripSetWidth({i}, {w})",
             p => p.StripSets.Count > 0 && ProjectEdits.FitsStripLimit(p, Pick(p.StripSets, i) with { Width = w }) && ProjectEdits.FitsTableError(p, Pick(p.StripSets, i) with { Width = w }),
             p => ProjectEdits.SetStripSetWidth(p, Pick(p.StripSets, i).Id, w))),
@@ -142,6 +145,10 @@ internal static class ModelGen
                         _ => ProjectEdits.ClearOverrides(p),
                     };
                 })),
+        Gen.Select(Index, Gen.Bool, (i, on) => When($"SetStripSetCastsShadow({i}, {on})", p => p.StripSets.Count > 0,
+            p => ProjectEdits.SetStripSetCastsShadow(p, Pick(p.StripSets, i).Id, on))),
+        Gen.Select(Index, Gen.Bool, (i, on) => When($"SetBezierCastsShadow({i}, {on})", p => p.BezierStrips.Count > 0,
+            p => ProjectEdits.SetBezierStripCastsShadow(p, Pick(p.BezierStrips, i).Id, on))),
     ];
 
     /// <summary>Additions are weighted up so sequences reach non-trivial projects.</summary>

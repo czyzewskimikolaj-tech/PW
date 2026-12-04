@@ -39,6 +39,22 @@ internal static partial class WeaveSksl
         return (tile.X, tile.Y, guard.Y);
     }
 
+    /// <summary>
+    /// Everything <see cref="Build"/> reads from <paramref name="scene"/> besides the variant: scenes with equal keys
+    /// give the same SkSL for every variant. Geometry, crops and colours reach the shader as uniforms or textures and
+    /// stay out of the key. Keep it in step with <see cref="Build"/>.
+    /// </summary>
+    internal static string SceneKey(ShaderScene scene)
+    {
+        var sb = new StringBuilder();
+        sb.Append(scene.ColorSpace).Append('|').Append(scene.HasOverrides);
+        foreach (var s in scene.Sets)
+            sb.Append(CultureInfo.InvariantCulture, $"|S{s.Position},{s.Kind},{string.Join(',', s.Sources)},")
+                .Append(CultureInfo.InvariantCulture, $"{(float)s.Shadow.OffsetX:R},{(float)s.Shadow.OffsetY:R},{(float)s.Shadow.Radius:R}");
+        foreach (var b in scene.Beziers) sb.Append(CultureInfo.InvariantCulture, $"|B{b.Source}");
+        return sb.ToString();
+    }
+
     public static string Build(ShaderScene scene, ShaderVariant v)
     {
         var sets = v.Sets.Select(p => scene.Sets[p]).ToArray();

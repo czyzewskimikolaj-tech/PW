@@ -5,10 +5,12 @@ namespace PhotoWeaving.Render.Preview;
 
 /// <summary>
 /// Background reference renders of preview pieces over the SkSL size limit: newest request first (the current view),
-/// at most <see cref="PreviewOptions.ReferenceWorkers"/> pool threads, jobs of a replaced frame state skipped.
+/// at most <see cref="PreviewOptions.ReferenceWorkers"/> pool threads, jobs of a replaced frame state skipped. While
+/// <see cref="Throttled"/>, at most <c>throttledWorkers</c> workers run and each piece renders on its own thread only.
 /// </summary>
-internal sealed class PreviewReferenceJobs(int workers, Action completed)
+internal sealed class PreviewReferenceJobs(int workers, int throttledWorkers, Action completed)
 {
+    private volatile bool _throttled;
     private readonly ConcurrentStack<(PreviewFrameState State, TileRect Piece)> _jobs = new();
     private readonly object _idleLock = new();
     private TaskCompletionSource? _idle;
@@ -25,17 +27,37 @@ internal sealed class PreviewReferenceJobs(int workers, Action completed)
 
     private Exception? _lastError;
 
+    /// <summary>Limits the workers and the threads per piece (see the class); clearing it restarts the idle workers.</summary>
+    public bool Throttled
+    {
+        get => _throttled;
+        set
+        {
+            if (_throttled == value) return;
+            _throttled = value;
+            if (!value)
+                while (!_jobs.IsEmpty && TryStartWorker()) { }
+        }
+    }
+
+    private int MaxWorkers => _throttled ? Math.Min(workers, throttledWorkers) : workers;
+
     public void Enqueue(PreviewFrameState state, TileRect piece)
     {
         Interlocked.Increment(ref _pending);
         _jobs.Push((state, piece));
+        TryStartWorker();
+    }
+
+    private bool TryStartWorker()
+    {
         while (true)
         {
             var running = Volatile.Read(ref _running);
-            if (running >= workers) return;
+            if (running >= MaxWorkers) return false;
             if (Interlocked.CompareExchange(ref _running, running + 1, running) != running) continue;
             Task.Run(Work);
-            return;
+            return true;
         }
     }
 
@@ -43,14 +65,14 @@ internal sealed class PreviewReferenceJobs(int workers, Action completed)
     {
         while (true)
         {
-            while (_jobs.TryPop(out var job))
+            while (Volatile.Read(ref _running) <= MaxWorkers && _jobs.TryPop(out var job))
             {
                 try
                 {
                     if (job.State.Cancellation.IsCancellationRequested) job.State.Unrequest(job.Piece);
                     else
                     {
-                        job.State.RunReference(job.Piece);
+                        job.State.RunReference(job.Piece, _throttled ? 1 : -1);
                         Interlocked.Increment(ref _done);
                     }
                 }
@@ -71,7 +93,7 @@ internal sealed class PreviewReferenceJobs(int workers, Action completed)
             // a job pushed between the last pop and the decrement must not be left without a worker
             if (_jobs.IsEmpty) return;
             var running = Volatile.Read(ref _running);
-            if (running >= workers || Interlocked.CompareExchange(ref _running, running + 1, running) != running) return;
+            if (running >= MaxWorkers || Interlocked.CompareExchange(ref _running, running + 1, running) != running) return;
         }
     }
 

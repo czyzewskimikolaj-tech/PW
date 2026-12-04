@@ -21,14 +21,17 @@ public sealed record StoredSourceLink(SourceId Id, string AbsolutePath, string? 
 ///   "sources": [ { "id", "widthPx", "heightPx",
 ///                  "file": { "absolutePath", "relativePath" | null, "sizeBytes"?, "sha256"? },
 ///                  "transform": { "offset": [x, y], "scale", "rotationDeg" } } ],
-///   "stripSets": [ { "id", "width", "gap": { "enabled", "width" }, "sources": [id],
+///   "stripSets": [ { "id", "number"?, "name"?, "width", "gap": { "enabled", "width" }, "castsShadow"?, "sources": [id],
 ///                    "geometry": { "type": "straight", "angleDeg", "offset" }
 ///                              | { "type": "sine", "angleDeg", "amplitude", "frequency", "phaseDeg" }
 ///                              | { "type": "bezierGuide", "angleDeg", "path": [[x, y]] } } ],
-///   "bezierStrips": [ { "id", "width", "source": id | null, "path": [[x, y]] } ],   // list order = stacking order
+///   "bezierStrips": [ { "id", "width", "source": id | null, "castsShadow"?, "path": [[x, y]] } ],   // list order = stacking order
 ///   "pairPatterns": [ { "sets": [a, b], "pattern": "plain1x1" | "twill2x1" | "twill2x2" | "basket2x2" | "satin5" } ],
 ///   "overrides": { "nextSequence", "entries": [[setA, numberA, setB, numberB, top, sequence]] } }
 /// </code>
+/// A set without <c>number</c> (files written before it existed) gets the smallest number not used by the sets before
+/// it, so such files keep the names their list order gave. A set without <c>name</c> shows its default name.
+/// <c>castsShadow</c> is written only when false; a missing one (also in files written before it existed) means true.
 /// Override entry: strips A &lt; B, <c>top</c> 0 = A on top, 1 = B on top; set 0 = single Bézier strips (number = strip id).
 /// </summary>
 public static class ProjectJson
@@ -112,6 +115,7 @@ public static class ProjectJson
                 w.WriteNumber("width", b.Width.Value);
                 if (b.SourceId is { } sid) w.WriteNumber("source", sid.Value);
                 else w.WriteNull("source");
+                if (!b.CastsShadow) w.WriteBoolean("castsShadow", false);
                 w.WritePropertyName("path");
                 WritePath(w, b.Path);
                 w.WriteEndObject();
@@ -182,11 +186,14 @@ public static class ProjectJson
     {
         w.WriteStartObject();
         w.WriteNumber("id", set.Id.Value);
+        w.WriteNumber("number", set.Number);
+        if (set.Name is { } name) w.WriteString("name", name);
         w.WriteNumber("width", set.Width.Value);
         w.WriteStartObject("gap");
         w.WriteBoolean("enabled", set.Gap.Enabled);
         w.WriteNumber("width", set.Gap.Width.Value);
         w.WriteEndObject();
+        if (!set.CastsShadow) w.WriteBoolean("castsShadow", false);
         w.WriteStartArray("sources");
         foreach (var id in set.SourceIds)
             w.WriteNumberValue(id.Value);
@@ -380,6 +387,11 @@ public static class ProjectJson
             var gap = Obj(s, "gap", at);
             var setSources = Arr(Prop(s, "sources", at), at + ".sources")
                 .Select((e, k) => new SourceId(Int(e, $"{at}.sources[{k}]")));
+            var number = s.TryGetProperty("number", out var numberEl)
+                ? Int(numberEl, at + ".number")
+                : ProjectEdits.FreeSetNumber(sets.Select(x => x.Number));
+            string? name = s.TryGetProperty("name", out var nameEl) ? Str(nameEl, at + ".name") : null;
+            var setCasts = !s.TryGetProperty("castsShadow", out var setCastsEl) || Bool(setCastsEl, at + ".castsShadow");
             sets.Add(new StripSet(
                 new StripSetId(Int(Prop(s, "id", at), at + ".id")),
                 new RelLength(Num(Prop(s, "width", at), at + ".width")),
@@ -388,6 +400,9 @@ public static class ProjectJson
                 ValueList<SourceId>.From(setSources))
             {
                 Geometry = ReadGeometry(Obj(s, "geometry", at), at + ".geometry"),
+                Number = number,
+                Name = name,
+                CastsShadow = setCasts,
             });
         }
 
@@ -405,6 +420,7 @@ public static class ProjectJson
                 src)
             {
                 Path = ReadPath(Prop(b, "path", at), at + ".path"),
+                CastsShadow = !b.TryGetProperty("castsShadow", out var castsEl) || Bool(castsEl, at + ".castsShadow"),
             });
         }
 

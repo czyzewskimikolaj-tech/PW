@@ -20,7 +20,7 @@ public readonly record struct Rgba(double R, double G, double B, double A)
 /// </summary>
 internal sealed class SourceSampler
 {
-    public const int BlockSize = 64;
+    public const int BlockSize = 32;
 
     private readonly ISourceImage _image;
     private readonly int _bytesPerPixel;
@@ -64,11 +64,23 @@ internal sealed class SourceSampler
         j = Math.Clamp(j, 0, _image.Height - 1);
         var bx = i / BlockSize;
         var by = j / BlockSize;
-        var block = _blocks.GetOrAdd(by * _blocksX + bx, key => new Lazy<double[]>(() => LoadBlock(key % _blocksX, key / _blocksX))).Value;
+        var key = by * _blocksX + bx;
+        var block = _blocks.TryGetValue(key, out var cached)
+            ? cached.Value
+            : _blocks.GetOrAdd(key, static (k, s) => new Lazy<double[]>(() => s.LoadBlock(k % s._blocksX, k / s._blocksX)), this).Value;
         var o = ((j - by * BlockSize) * BlockSize + (i - bx * BlockSize)) * 4;
         return new Rgba(block[o], block[o + 1], block[o + 2], block[o + 3]);
     }
 
+    /// <summary>Returns the loaded blocks to <see cref="SourceBlockPool"/>; call once, after the last sample.</summary>
+    public void Release()
+    {
+        foreach (var lazy in _blocks.Values)
+            if (lazy.IsValueCreated) SourceBlockPool.Return(lazy.Value);
+        _blocks.Clear();
+    }
+
+    /// <summary>Fills the w × h part of a pooled block; Fetch clamps to the image, so the rest is never read.</summary>
     private double[] LoadBlock(int bx, int by)
     {
         int x = bx * BlockSize, y = by * BlockSize;
@@ -76,7 +88,7 @@ internal sealed class SourceSampler
         var stride = w * _bytesPerPixel;
         var raw = new byte[stride * h];
         _image.ReadRegion(x, y, w, h, raw, stride);
-        var result = new double[BlockSize * BlockSize * 4];
+        var result = SourceBlockPool.Rent();
         var premultiplied = _image.AlphaMode == SourceAlphaMode.Premultiplied;
         for (var r = 0; r < h; r++)
             for (var c = 0; c < w; c++)
@@ -108,5 +120,51 @@ internal sealed class SourceSampler
 
         static double U16(ReadOnlySpan<byte> p, int k) => MemoryMarshal.Read<ushort>(p.Slice(2 * k)) / 65535.0;
         static double F32(ReadOnlySpan<byte> p, int k) => MemoryMarshal.Read<float>(p.Slice(4 * k));
+    }
+}
+
+/// <summary>
+/// Process-wide pool of <see cref="SourceSampler"/> blocks. The preview runs many short reference calls per second;
+/// fresh blocks per call would be garbage at hundreds of MB/s. Blocks live on the pinned object heap: a block stays
+/// rented across many young collections, and on the normal heap every new one would be copied into gen1 and gen2,
+/// which made those pauses several times longer than a preview frame. Idle blocks above <see cref="MaxIdle"/> are
+/// dropped and freed with the next gen2 collection. Contents of a rented block are stale.
+/// </summary>
+internal static class SourceBlockPool
+{
+    public const int BlockLength = SourceSampler.BlockSize * SourceSampler.BlockSize * 4;
+
+    /// <summary>Idle blocks kept (64 MiB).</summary>
+    public const int MaxIdle = 2048;
+
+    private static readonly ConcurrentStack<double[]> Idle = new();
+    private static int _idleCount;
+    private static long _created;
+
+    /// <summary>Blocks allocated since process start.</summary>
+    public static long Created => Interlocked.Read(ref _created);
+
+    public static int IdleCount => Volatile.Read(ref _idleCount);
+
+    public static double[] Rent()
+    {
+        if (Idle.TryPop(out var block))
+        {
+            Interlocked.Decrement(ref _idleCount);
+            return block;
+        }
+        Interlocked.Increment(ref _created);
+        return GC.AllocateUninitializedArray<double>(BlockLength, pinned: true);
+    }
+
+    public static void Return(double[] block)
+    {
+        if (block.Length != BlockLength) throw new ArgumentException("Not a sampler block.", nameof(block));
+        if (Interlocked.Increment(ref _idleCount) > MaxIdle)
+        {
+            Interlocked.Decrement(ref _idleCount);
+            return;
+        }
+        Idle.Push(block);
     }
 }

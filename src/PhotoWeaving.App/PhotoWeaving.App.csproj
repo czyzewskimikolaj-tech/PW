@@ -18,9 +18,12 @@
          the install folder name under %LocalAppData%. -->
     <Version>0.6.0</Version>
     <InstallerPackId>PhotoWeaving</InstallerPackId>
+    <!-- Exe icon (Explorer, taskbar); the same file is the window icon and the installer icon. -->
+    <ApplicationIcon>Assets\Icons\pw-app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
     <!-- Installer runtime (install/uninstall hooks); same version as the vpk tool in CI. No update source. -->
@@ -33,9 +36,15 @@
     <ProjectReference Include="..\PhotoWeaving.Export\PhotoWeaving.Export.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <!-- SVG icon sources are not loaded at run time. -->
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\**\*.svg" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PhotoWeaving.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Export allocates many large source-tile buffers; without compaction the large object heap fragments
+         and the working set peaks hundreds of MB above the live data. Level 7 lets the GC compact it. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
   </ItemGroup>
 </Project>

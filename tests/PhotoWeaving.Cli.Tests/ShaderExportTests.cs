@@ -3,7 +3,6 @@ using PhotoWeaving.Core.Files;
 using PhotoWeaving.Core.Geometry;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Render.Reference;
-using PhotoWeaving.Render.Tests.Scenes;
 using Xunit.Abstractions;
 
 namespace PhotoWeaving.Cli.Tests;

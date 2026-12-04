@@ -305,6 +305,8 @@ public sealed class CurveToolTests
             w.Vm.ApplyEdit(p =>
             {
                 p = ProjectEdits.SetCanvas(p, Core.Model.Canvas.TryCreate(300, 200).Canvas!);
+                // A photo hides the start card, which would cover the guide on the canvas.
+                p = ProjectEdits.AddSource(p, 300, 200, new SourceFileRef(w.PathIn("gone", "photo.png")), out _);
                 p = ProjectEdits.AddStripSet(p, out var id);
                 return ProjectEdits.SetStripSetGeometry(p, id, new BezierGuideGeometry(0, SCurve));
             });
