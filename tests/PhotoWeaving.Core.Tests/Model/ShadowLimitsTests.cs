@@ -35,5 +35,12 @@ public class ShadowLimitsTests
         Assert.Equal(0.8, clamps[0].Factor, 12);
         Assert.Equal(0.2, clamps[1].Factor, 12);
         Assert.Empty(ShadowLimits.Clamps(ProjectEdits.SetShadow(p, p.Shadow with { Blur = RelLength.Zero, OffsetX = RelLength.Zero, OffsetY = RelLength.Zero })));
+
+        // Casters whose own switch is off are not reported; the Bézier entry takes the smallest factor of the casting strips.
+        var narrowOff = ProjectEdits.SetStripSetCastsShadow(p, narrow, false);
+        narrowOff = ProjectEdits.SetBezierStripCastsShadow(narrowOff, narrowOff.BezierStrips[1].Id, false);
+        var rest = ShadowLimits.Clamps(narrowOff);
+        Assert.Equal([StripSetId.BezierStrips], rest.Select(c => c.Set));
+        Assert.Equal(0.8, rest[0].Factor, 12);
     }
 }

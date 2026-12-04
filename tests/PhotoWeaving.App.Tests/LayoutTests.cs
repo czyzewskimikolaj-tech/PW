@@ -65,7 +65,7 @@ public class LayoutTests(ITestOutputHelper output)
         {
             Assert.NotNull(frame);
             Assert.Equal(screen.PixelWidth, frame.PixelSize.Width, 1.0);
-            frame.Save(Path.Combine(Ui.SnapshotDir(), $"APP1-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
+            frame.Save(Path.Combine(Ui.SnapshotDir(), $"layout-{variant}-{language}.png"), PngBitmapEncoderOptions.Default);
         }
 
         var problems = LayoutInspector.FindProblems(window, out int texts);

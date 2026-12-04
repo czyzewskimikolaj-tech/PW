@@ -5,7 +5,7 @@
              x:Class="PhotoWeaving.App.Views.Inspector.NumberFieldView"
              x:DataType="vm:NumberFieldViewModel">
   <!-- Label, number field in display units, unit; slider (model units) below. A slider drag is one undo step; typed text
-       is applied on Enter or focus loss (EntryCommit). -->
+       is applied on Enter or focus loss (EntryCommit); a double click on the slider restores the default value. -->
   <Grid ColumnDefinitions="92,*,28" RowDefinitions="Auto,Auto">
     <TextBlock Classes="label" Text="{Binding Label}" />
     <NumericUpDown x:Name="Field" Grid.Column="1" Value="{Binding FieldValue, UpdateSourceTrigger=Explicit}" i:EntryCommit.IsEnabled="True" FormatString="{Binding FormatString}"
@@ -13,6 +13,7 @@
     <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Unit}" VerticalAlignment="Center" Margin="4,0,0,0" />
     <Slider x:Name="Slider" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" IsVisible="{Binding HasSlider}"
             Minimum="{Binding SliderMinimum}" Maximum="{Binding SliderMaximum}" Value="{Binding SliderValue}"
+            i:SliderReset.Command="{Binding ResetCommand}"
             AutomationProperties.Name="{Binding Label}" />
   </Grid>
 </UserControl>

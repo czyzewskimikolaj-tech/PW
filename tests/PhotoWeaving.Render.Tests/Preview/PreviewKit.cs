@@ -16,10 +16,12 @@ internal static class PreviewKit
     {
         nameof(ShaderScenes.FourSetsCycleTight) => ShaderScenes.FourSetsCycleTight(),
         nameof(RenderScenes.ThreeBeziersAlphaEdge) => RenderScenes.ThreeBeziersAlphaEdge(),
+        nameof(RenderScenes.ThreeBeziersPartialShadow) => RenderScenes.ThreeBeziersPartialShadow(),
         _ => ShaderScenes.Scene(name),
     };
 
-    public static readonly string[] SceneNames = ["AlphaEdge", nameof(RenderScenes.ThreeBeziersAlphaEdge), nameof(ShaderScenes.FourSetsCycleTight)];
+    public static readonly string[] SceneNames = ["AlphaEdge", nameof(RenderScenes.ThreeBeziersAlphaEdge), nameof(ShaderScenes.FourSetsCycleTight),
+        nameof(RenderScenes.ThreeBeziersPartialShadow)];
 
     /// <summary>Views: the canvas fitted, and zoomed in 1.7× and panned so the canvas edge crosses the viewport.</summary>
     public static PreviewView View(string name) => name switch
@@ -44,10 +46,12 @@ internal static class PreviewKit
     public static PreviewFrame Settled(PreviewRenderer preview, PreviewView view, double scale = 1)
     {
         var frame = preview.RenderFrame(view, scale);
-        if (frame.PendingCells == 0) return frame;
+        for (var i = 0; i < 10_000 && frame.DeferredCells > 0; i++) frame = preview.RenderFrame(view, scale);
+        if (frame.PendingCells == 0 && frame.DeferredCells == 0) return frame;
         WaitIdle(preview);
         frame = preview.RenderFrame(view, scale);
         Assert.Equal(0, frame.PendingCells);
+        Assert.Equal(0, frame.DeferredCells);
         return frame;
     }
 

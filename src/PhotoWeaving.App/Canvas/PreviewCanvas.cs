@@ -27,6 +27,10 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     public static readonly StyledProperty<ICanvasSceneSource?> SceneProperty =
         AvaloniaProperty.Register<PreviewCanvas, ICanvasSceneSource?>(nameof(Scene));
 
+    /// <summary>Colour of tool overlays (lines, handles); null = the theme accent. Set by the edit mode styles.</summary>
+    public static readonly StyledProperty<IBrush?> OverlayAccentProperty =
+        AvaloniaProperty.Register<PreviewCanvas, IBrush?>(nameof(OverlayAccent));
+
     /// <summary>Zoom of one wheel notch.</summary>
     public const double WheelZoomStep = 1.2;
 
@@ -80,6 +84,12 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     {
         get => GetValue(SceneProperty);
         set => SetValue(SceneProperty, value);
+    }
+
+    public IBrush? OverlayAccent
+    {
+        get => GetValue(OverlayAccentProperty);
+        set => SetValue(OverlayAccentProperty, value);
     }
 
     /// <summary>Active tool (Select, Curve); null = view gestures only. Switching ends a running drag of the old tool.</summary>
@@ -165,10 +175,13 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     }
 
     /// <summary>100 % about the centre of the view.</summary>
-    public void ActualSize()
+    public void ActualSize() => ZoomTo(1);
+
+    /// <summary>Sets the zoom (1 = 100 %) about the centre of the view.</summary>
+    public void ZoomTo(double zoom)
     {
         var (w, h) = DevicePixelSize();
-        ZoomAboutDevice(1 / _zoom, w / 2.0, h / 2.0);
+        ZoomAboutDevice(zoom / _zoom, w / 2.0, h / 2.0);
     }
 
     /// <summary>Zooms by <paramref name="factor"/> keeping the canvas point under <paramref name="dip"/> in place.</summary>
@@ -198,6 +211,10 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
             _scene = change.GetNewValue<ICanvasSceneSource?>();
             if (_scene is not null) _scene.SceneChanged += OnSceneChanged;
             OnSceneChanged(this, EventArgs.Empty);
+        }
+        else if (change.Property == OverlayAccentProperty)
+        {
+            InvalidateVisual();
         }
     }
 
@@ -254,7 +271,8 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
         if (_hasView && _tool is not null) _tool.DrawOverlay(context, OverlayStyle());
     }
 
-    private CanvasOverlayStyle OverlayStyle() => new(Token("Pw.Color.Accent", Color.FromRgb(0x5B, 0x9B, 0xFF)),
+    private CanvasOverlayStyle OverlayStyle() => new(
+        OverlayAccent is ISolidColorBrush accent ? accent.Color : Token("Pw.Color.Accent", Color.FromRgb(0x5B, 0x9B, 0xFF)),
         Token("Pw.Color.TextOnAccent", Colors.White), Token("Pw.Color.Canvas", Color.FromRgb(0x18, 0x18, 0x18)),
         Token("Pw.Color.TextError", Color.FromRgb(0xFF, 0x7A, 0x7A)));
 
@@ -376,7 +394,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
 
     private void NewHost()
     {
-        var host = new CanvasRenderHost();
+        var host = new CanvasRenderHost(PreviewFrameDump.Shared);
         host.FrameRendered += info => Dispatcher.UIThread.Post(() => { if (ReferenceEquals(host, _host)) OnFrameRendered(info); });
         host.ReferenceCompleted += PostInvalidate;
         host.SetScene(_scene?.Project, _scene?.Sources ?? NoSources);
@@ -459,11 +477,7 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
         }
         ViewModel.CanvasWidthPx = size?.WidthPx ?? 0;
         ViewModel.CanvasHeightPx = size?.HeightPx ?? 0;
-        if (_policy.InMotion)
-        {
-            _policy.End();
-            _policy.Begin(_stripSets);
-        }
+        _policy.SetStripSets(_stripSets);
         ViewChanged();
     }
 
@@ -527,13 +541,13 @@ public sealed class PreviewCanvas : Control, ICanvasViewport
     {
         if (LogFrames)
             Console.Error.WriteLine(FormattableString.Invariant(
-                $"canvas frame: {(info.Gpu ? "gpu" : "raster")} scale {info.RenderScale:0.##} motion {info.InMotion} {info.FrameMilliseconds:0.0} ms pending {info.PendingCells} {info.Error}"));
+                $"canvas frame: {(info.Gpu ? "gpu" : "raster")} scale {info.RenderScale:0.##} motion {info.InMotion} {info.FrameMilliseconds:0.0} ms pending {info.PendingCells} deferred {info.DeferredCells} newprog {info.NewProgramCells} {info.Error}"));
         ViewModel.PendingCells = info.PendingCells;
         ViewModel.RenderScale = info.RenderScale;
         ViewModel.LastFrameMilliseconds = info.FrameMilliseconds;
         ViewModel.IsGpu = info.Gpu;
         ViewModel.LastError = info.Error;
-        if (info.InMotion && _policy.OnFrame(info.FrameMilliseconds, info.RenderScale, _stripSets)) InvalidateVisual();
+        if (info.InMotion && _policy.OnFrame(info.FrameMilliseconds, info.RenderScale)) InvalidateVisual();
     }
 
     private void PostInvalidate()

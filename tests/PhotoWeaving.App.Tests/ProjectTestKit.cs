@@ -152,6 +152,17 @@ internal sealed class ScriptedDialogs : IProjectDialogs
         OverwriteQuestions.Add(fileNames);
         return Task.FromResult(ReplaceFiles);
     }
+
+    /// <summary>Answer to the question before clearing unused cache files.</summary>
+    public bool ClearCache { get; set; }
+
+    public int ClearCacheQuestions { get; private set; }
+
+    public Task<bool> ConfirmClearUnusedCacheAsync()
+    {
+        ClearCacheQuestions++;
+        return Task.FromResult(ClearCache);
+    }
 }
 
 /// <summary>
@@ -164,7 +175,7 @@ internal sealed class ProjectWorld : IAsyncDisposable
 
     public ProjectWorld()
     {
-        _root = Directory.CreateTempSubdirectory("pw-vm1t-");
+        _root = Directory.CreateTempSubdirectory("pw-project-");
         Settings = AppSettings.Defaults(Path.Combine(_root.FullName, "app"));
         Vm = new ProjectViewModel(Settings, Dialogs, Clock);
     }

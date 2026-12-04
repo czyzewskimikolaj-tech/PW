@@ -16,18 +16,27 @@ public sealed class BezierLayerAtlasBaker
     private readonly BezierStripIndex _index;
     private readonly IReadOnlyList<BezierCasterSample>? _casters;
     private readonly Dictionary<BezierStripId, BezierStripShape> _byId;
-    private readonly PolylineDistanceField _near = new(TilePlan.BaseTileSize, TilePlan.BaseTileSize);
-    private readonly PolylineDistanceField _caster = new(TilePlan.BaseTileSize, TilePlan.BaseTileSize);
-    private readonly ushort[] _count = new ushort[TilePlan.BaseTileSize * TilePlan.BaseTileSize];
-    private readonly ushort[] _demand = new ushort[TilePlan.BaseTileSize * TilePlan.BaseTileSize];
-    private TileRect? _demandTile;
+    private readonly BezierBakeScratch _scratch;
+    private readonly PolylineDistanceField _near;
+    private readonly PolylineDistanceField _caster;
+    private readonly ushort[] _count;
+    private readonly ushort[] _demand;
 
     public TilePlanOptions Options { get; }
 
     /// <param name="casters">Per strip, in list order; null = no shadow (caster ramp 0).</param>
     /// <param name="options">Layer capacity; at most <see cref="BezierLayerAtlas.CapacityAt1024"/>.</param>
     public BezierLayerAtlasBaker(BezierStripIndex index, IReadOnlyList<BezierCasterSample>? casters = null, TilePlanOptions? options = null)
+        : this(index, casters, options, new BezierBakeScratch())
     {
+    }
+
+    /// <summary>Baker on <paramref name="scratch"/>, which it uses exclusively until the caller hands it on.</summary>
+    internal BezierLayerAtlasBaker(BezierStripIndex index, IReadOnlyList<BezierCasterSample>? casters, TilePlanOptions? options,
+        BezierBakeScratch scratch)
+    {
+        _scratch = scratch ?? throw new ArgumentNullException(nameof(scratch));
+        (_near, _caster, _count, _demand) = (scratch.Near, scratch.Caster, scratch.Count, scratch.Demand);
         _index = index ?? throw new ArgumentNullException(nameof(index));
         if (casters is not null && casters.Count != index.Strips.Count)
             throw new ArgumentException("One caster sample per strip.", nameof(casters));
@@ -58,11 +67,11 @@ public sealed class BezierLayerAtlasBaker
         var baseTile = new TileRect(bx, by, Math.Min(b, frame.WidthPx - bx), Math.Min(b, frame.HeightPx - by));
         if (rect.X + rect.Width > bx + baseTile.Width || rect.Y + rect.Height > by + baseTile.Height)
             throw new ArgumentException($"{rect} crosses a {b} px tile.", nameof(rect));
-        if (_demandTile != baseTile)
+        if (_scratch.DemandOwner != this || _scratch.DemandTile != baseTile)
         {
-            _demandTile = null;
+            _scratch.DemandOwner = null;
             Count(baseTile, _demand, null);
-            _demandTile = baseTile;
+            (_scratch.DemandOwner, _scratch.DemandTile) = (this, baseTile);
         }
         var max = 0;
         for (var y = rect.Y - by; y < rect.Y - by + rect.Height; y++)
@@ -122,7 +131,7 @@ public sealed class BezierLayerAtlasBaker
             _near.Rasterize(shape.Polyline, shape.ReachPx, ox, oy, w, h);
             var caster = sink is not null && _casters is not null ? _casters[shape.ListIndex] : (BezierCasterSample?)null;
             var casterReach = 0.0;
-            if (caster is { } c)
+            if (caster is { Casts: true } c)
             {
                 casterReach = shape.HalfWidthPx + c.RampWidthPx / 2;
                 _caster.Rasterize(shape.Polyline, casterReach, ox - c.OffsetXPx, oy - c.OffsetYPx, w, h);
@@ -138,7 +147,7 @@ public sealed class BezierLayerAtlasBaker
                     if (k + 1 > max) max = k + 1;
                     if (sink is null) continue;
                     var ramp = 0.0;
-                    if (caster is { } cs)
+                    if (caster is { Casts: true } cs)
                     {
                         var dq = _caster.At(i, j);
                         if (dq <= casterReach) ramp = Math.Clamp((shape.HalfWidthPx - dq) / cs.RampWidthPx + 0.5, 0, 1);
@@ -149,4 +158,18 @@ public sealed class BezierLayerAtlasBaker
         }
         return max;
     }
+}
+
+/// <summary>
+/// CPU scratch of <see cref="BezierLayerAtlasBaker"/>: distance fields, counters and the cached layer demand of one base
+/// tile (valid only for <see cref="DemandOwner"/>, since bakers of other scenes may reuse the scratch).
+/// </summary>
+internal sealed class BezierBakeScratch
+{
+    public PolylineDistanceField Near { get; } = new(TilePlan.BaseTileSize, TilePlan.BaseTileSize);
+    public PolylineDistanceField Caster { get; } = new(TilePlan.BaseTileSize, TilePlan.BaseTileSize);
+    public ushort[] Count { get; } = new ushort[TilePlan.BaseTileSize * TilePlan.BaseTileSize];
+    public ushort[] Demand { get; } = new ushort[TilePlan.BaseTileSize * TilePlan.BaseTileSize];
+    public BezierLayerAtlasBaker? DemandOwner { get; set; }
+    public TileRect? DemandTile { get; set; }
 }

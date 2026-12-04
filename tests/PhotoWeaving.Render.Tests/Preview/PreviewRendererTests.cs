@@ -51,6 +51,324 @@ public class PreviewRendererTests(ITestOutputHelper output)
         output.WriteLine($"first frame {first.CpuMilliseconds:F1} ms with {first.PendingCells} pending; settled {settled.CpuMilliseconds:F1} ms");
     }
 
+    /// <summary>
+    /// With the GPU length cap on SkSL programs, a scene with shadow, gaps, an alpha source and single Bézier strips
+    /// draws no piece over the cap; the longer pieces come from the reference renderer and the settled frame matches
+    /// the CPU export path.
+    /// </summary>
+    [Theory]
+    [InlineData("fit")]
+    [InlineData("zoomed")]
+    public void Pieces_over_the_length_cap_come_from_the_reference_and_match_the_cpu_render(string viewName)
+    {
+        var scene = ShadowBezierScene();
+        const int cap = PreviewOptions.GpuShaderSkslLength;
+        using var preview = new PreviewRenderer(options: new PreviewOptions { MaxShaderSkslLength = cap });
+        preview.SetScene(scene.Project, scene.Sources);
+        var frame = PreviewKit.Settled(preview, PreviewKit.View(viewName));
+        var longest = preview.FrameStates.Max(s => s.LongestShaderSksl);
+        var stats = PreviewKit.CompareWithCpu(scene, preview, frame);
+        output.WriteLine($"{viewName}: reference pieces {frame.ReferenceCells}, cells {frame.VisibleCells}, longest shader piece {longest} chars (cap {cap}), {stats}");
+        Assert.InRange(longest, 0, cap);
+        Assert.True(frame.ReferenceCells > 0, "no piece over the cap");
+        Assert.Null(preview.LastReferenceError);
+        Assert.True(stats.Mean <= 1 && stats.P99 <= 3, stats.ToString());
+        PreviewKit.AssertTransparentOutside(preview, frame);
+
+        using var uncapped = new PreviewRenderer();
+        uncapped.SetScene(scene.Project, scene.Sources);
+        var plain = PreviewKit.Settled(uncapped, PreviewKit.View(viewName));
+        Assert.True(plain.ReferenceCells < frame.ReferenceCells, "the cap moves no piece to the reference");
+    }
+
+    /// <summary>
+    /// In motion the reference pieces run on one thread; they still complete and equal the pieces rendered at rest, and
+    /// pieces queued in motion are finished by the workers after it ends.
+    /// </summary>
+    [Fact]
+    public void Reference_pieces_in_motion_complete_and_equal_those_at_rest()
+    {
+        var scene = ShadowBezierScene();
+        var options = new PreviewOptions { MaxShaderSkslLength = PreviewOptions.GpuShaderSkslLength, ReferenceWorkers = 3 };
+        var view = PreviewKit.View("zoomed");
+
+        using var rest = new PreviewRenderer(options: options);
+        rest.SetScene(scene.Project, scene.Sources);
+        var atRest = PreviewKit.Settled(rest, view);
+        Assert.True(atRest.ReferenceCells > 0, "no reference piece");
+
+        using var moving = new PreviewRenderer(options: options);
+        moving.SetScene(scene.Project, scene.Sources);
+        moving.InMotion = true;
+        var inMotion = PreviewKit.Settled(moving, view);
+        Assert.Null(moving.LastReferenceError);
+        Assert.Equal(atRest.ReferenceCells, inMotion.ReferenceCells);
+        Assert.Equal(Pixels(rest, atRest), Pixels(moving, inMotion));
+
+        using var released = new PreviewRenderer(options: options);
+        released.SetScene(scene.Project, scene.Sources);
+        released.InMotion = true;
+        var queued = released.RenderFrame(view);
+        while (queued.DeferredCells > 0) queued = released.RenderFrame(view);
+        Assert.True(queued.PendingCells > 0, "no piece queued");
+        released.InMotion = false;
+        PreviewKit.WaitIdle(released);
+        Assert.Equal(0, released.RenderFrame(view).PendingCells);
+    }
+
+    [Fact]
+    public void Motion_builds_a_budget_of_new_cells_per_frame_and_rest_builds_all()
+    {
+        var scene = ShadowBezierScene();
+        var options = new PreviewOptions { MaxShaderSkslLength = PreviewOptions.GpuShaderSkslLength, MotionNewCellsPerFrame = 2 };
+        var view = PreviewKit.View("zoomed");
+
+        using var moving = new PreviewRenderer(options: options);
+        moving.SetScene(scene.Project, scene.Sources);
+        moving.RenderFrame(view, 0.5);
+        moving.InMotion = true;
+        var first = moving.RenderFrame(view); // a new frame of the same scene: no cell built yet
+        Assert.True(first.VisibleCells > 4, "too few cells");
+        Assert.Equal(first.VisibleCells - 2, first.DeferredCells);
+        Assert.Equal(first.VisibleCells - 4, moving.RenderFrame(view).DeferredCells);
+        moving.InMotion = false;
+        Assert.Equal(0, moving.RenderFrame(view).DeferredCells);
+        PreviewKit.WaitIdle(moving);
+    }
+
+    /// <summary>A tool drag edits the project on every move: each motion frame shows the new scene, never a stale image.</summary>
+    [Fact]
+    public void A_scene_change_in_every_motion_frame_builds_the_whole_frame()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var options = new PreviewOptions { MotionNewCellsPerFrame = 1 };
+        var view = PreviewKit.View("fit");
+        using var moving = new PreviewRenderer(options: options);
+        moving.SetScene(scene.Project, scene.Sources);
+        PreviewKit.Settled(moving, view);
+        moving.InMotion = true;
+        var project = scene.Project;
+        var id = project.Sources[0].Id;
+        PreviewFrame frame = null!;
+        for (var i = 0; i < 4; i++)
+        {
+            project = ProjectEdits.MoveSourceBy(project, id, new RelPoint(0.01, 0.005));
+            Assert.Equal(PreviewChange.SourceTransform, moving.SetScene(project, scene.Sources));
+            frame = moving.RenderFrame(view, 0.7);
+            Assert.Equal(0, frame.DeferredCells);
+        }
+        Assert.Equal(0, frame.PendingCells);
+
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(project, scene.Sources);
+        var expected = PreviewKit.Settled(fresh, view, 0.7);
+        Assert.Equal(Pixels(fresh, expected), Pixels(moving, frame));
+        moving.InMotion = false;
+    }
+
+    /// <summary>
+    /// The first motion frame after a rest frame without reference pieces (a new, smaller frame: every cell deferred)
+    /// shows the rest image resampled, not the background.
+    /// </summary>
+    [Fact]
+    public void First_motion_frame_after_a_frame_without_reference_shows_the_previous_image()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var moving = new PreviewRenderer(options: new PreviewOptions { MotionNewCellsPerFrame = 1 });
+        moving.SetScene(scene.Project, scene.Sources);
+        var rest = PreviewKit.Settled(moving, view);
+        Assert.Equal(0, rest.ReferenceCells);
+        moving.InMotion = true;
+        var first = moving.RenderFrame(view, 0.7);
+        Assert.True(first.DeferredCells > first.VisibleCells / 2, $"deferred {first.DeferredCells} of {first.VisibleCells}");
+        var shown = Pixels(moving, first);
+        moving.InMotion = false;
+
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(scene.Project, scene.Sources);
+        var settled = PreviewKit.Settled(fresh, view, 0.7);
+        Assert.Equal((first.ImageX, first.ImageY, first.Width, first.Height), (settled.ImageX, settled.ImageY, settled.Width, settled.Height));
+        var expected = Pixels(fresh, settled);
+        long sum = 0, n = 0;
+        var c = settled.Content;
+        for (var y = c.Y + 2; y < c.Y + c.Height - 2; y++)
+            for (var x = c.X + 2; x < c.X + c.Width - 2; x++)
+            {
+                var i = ((y - settled.ImageY) * settled.Width + x - settled.ImageX) * 4;
+                for (var ch = 0; ch < 3; ch++) sum += Math.Abs(shown[i + ch] - expected[i + ch]);
+                n += 3;
+            }
+        var mean = (double)sum / Math.Max(1, n);
+        output.WriteLine($"deferred {first.DeferredCells}/{first.VisibleCells}; mean |first motion frame - settled| {mean:F2}");
+        Assert.True(mean < 6, $"mean difference {mean:F2}");
+    }
+
+    [Fact]
+    public void Zero_motion_limits_mean_no_limit()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var unlimited = new PreviewRenderer(options: new PreviewOptions { MotionNewCellsPerFrame = 0, MotionReferenceThreads = 0 });
+        unlimited.SetScene(scene.Project, scene.Sources);
+        unlimited.RenderFrame(view);
+        unlimited.InMotion = true;
+        Assert.False(unlimited.ReferenceThrottled);
+        Assert.Equal(0, unlimited.RenderFrame(view, 0.7).DeferredCells);
+        unlimited.InMotion = false;
+
+        using var limited = new PreviewRenderer(options: new PreviewOptions { MotionNewCellsPerFrame = 1, MotionReferenceThreads = 1 });
+        limited.SetScene(scene.Project, scene.Sources);
+        limited.RenderFrame(view);
+        limited.InMotion = true;
+        Assert.True(limited.ReferenceThrottled);
+        Assert.True(limited.RenderFrame(view, 0.7).DeferredCells > 0);
+        limited.InMotion = false;
+        Assert.False(limited.ReferenceThrottled);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PreviewRenderer(options: new PreviewOptions { MotionNewCellsPerFrame = -1 }));
+    }
+
+    /// <summary>
+    /// Without new programs in motion a piece whose program was never drawn comes from the reference while moving, its
+    /// cell gets the shader at rest (the same image as the default), and programs drawn once are used in motion.
+    /// </summary>
+    [Fact]
+    public void New_programs_wait_for_rest_when_not_allowed_in_motion()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var moving = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false });
+        moving.SetScene(scene.Project, scene.Sources);
+        moving.InMotion = true;
+        var first = moving.RenderFrame(view, 0.7);
+        Assert.Equal(first.VisibleCells, first.ReferenceCells);
+        PreviewKit.WaitIdle(moving);
+        Assert.Equal(0, moving.RenderFrame(view, 0.7).PendingCells);
+
+        moving.InMotion = false;
+        var rest = moving.RenderFrame(view, 0.7);
+        Assert.Equal(0, rest.ReferenceCells);
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(scene.Project, scene.Sources);
+        var expected = PreviewKit.Settled(fresh, view, 0.7);
+        Assert.Equal(Pixels(fresh, expected), Pixels(moving, rest));
+
+        moving.InMotion = true;
+        var project = ProjectEdits.MoveSourceBy(scene.Project, scene.Project.Sources[0].Id, new RelPoint(1e-7, 0));
+        Assert.Equal(PreviewChange.SourceTransform, moving.SetScene(project, scene.Sources));
+        var known = moving.RenderFrame(view, 0.7);
+        Assert.Equal(0, known.ReferenceCells);
+        moving.InMotion = false;
+
+        using var allowed = new PreviewRenderer();
+        allowed.SetScene(scene.Project, scene.Sources);
+        allowed.InMotion = true;
+        Assert.Equal(0, allowed.RenderFrame(view, 0.7).ReferenceCells);
+        allowed.InMotion = false;
+    }
+
+    /// <summary>
+    /// With new programs only after a complete frame, a piece whose program was never drawn comes from the reference at
+    /// rest too; only a render at rest after a complete one of the same view draws one new program per render, and the
+    /// last of them shows the same image as the default.
+    /// </summary>
+    [Fact]
+    public void New_programs_at_rest_wait_for_a_complete_frame()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var view = PreviewKit.View("fit");
+        using var preview = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false, NewProgramsAfterCompleteFrame = true });
+        preview.SetScene(scene.Project, scene.Sources);
+        var first = preview.RenderFrame(view);
+        Assert.True(first.PendingCells > 0);
+        Assert.Equal(first.VisibleCells, first.NewProgramCells);
+        PreviewKit.WaitIdle(preview);
+        var complete = preview.RenderFrame(view);
+        Assert.Equal(0, complete.PendingCells);
+        Assert.Equal(first.NewProgramCells, complete.NewProgramCells);
+
+        preview.InMotion = true;
+        Assert.Equal(first.NewProgramCells, preview.RenderFrame(view).NewProgramCells);
+        preview.InMotion = false;
+        Assert.Equal(first.NewProgramCells, preview.RenderFrame(view).NewProgramCells);
+        Assert.True(preview.RenderFrame(view, 0.5).NewProgramCells > 0);
+        PreviewKit.WaitIdle(preview);
+        var frame = preview.RenderFrame(view);
+        Assert.Equal(0, frame.PendingCells);
+        Assert.Equal(first.NewProgramCells, frame.NewProgramCells);
+
+        for (var i = 0; i < 1000 && frame.NewProgramCells > 0; i++)
+        {
+            var next = preview.RenderFrame(view);
+            Assert.Equal(0, next.PendingCells);
+            Assert.InRange(next.NewProgramCells, 0, frame.NewProgramCells - 1);
+            Assert.Equal(next.NewProgramCells, next.ReferenceCells);
+            frame = next;
+        }
+        Assert.Equal(0, frame.ReferenceCells);
+
+        using var fresh = new PreviewRenderer();
+        fresh.SetScene(scene.Project, scene.Sources);
+        var expected = PreviewKit.Settled(fresh, view);
+        Assert.Equal(Pixels(fresh, expected), Pixels(preview, frame));
+    }
+
+    /// <summary>
+    /// A program counts as drawn by its SkSL: when the shared compiled-effect cache is emptied and the same scene
+    /// comes back, its recompiled effects are not new programs.
+    /// </summary>
+    [Fact]
+    public void Drawn_programs_stay_known_after_the_effect_cache_is_emptied()
+    {
+        var scene = ShaderScenes.Scene("AlphaEdge");
+        var other = ShaderScenes.Scene("OverrideCycle");
+        var view = PreviewKit.View("fit");
+        using var preview = new PreviewRenderer(options: new PreviewOptions { NewProgramsInMotion = false, NewProgramsAfterCompleteFrame = true });
+        preview.SetScene(scene.Project, scene.Sources);
+        var frame = preview.RenderFrame(view);
+        for (var i = 0; i < 1000 && (frame.NewProgramCells > 0 || frame.PendingCells > 0); i++)
+        {
+            PreviewKit.WaitIdle(preview);
+            frame = preview.RenderFrame(view);
+        }
+        Assert.Equal(0, frame.NewProgramCells);
+
+        preview.SetScene(other.Project, other.Sources);
+        preview.RenderFrame(view);
+        var effects = (System.Collections.IDictionary)typeof(PhotoWeaving.Render.Shader.WeaveShader)
+            .GetField("Effects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        effects.Clear();
+        preview.SetScene(scene.Project, scene.Sources);
+        Assert.Equal(0, preview.RenderFrame(view).NewProgramCells);
+    }
+
+    private static byte[] Pixels(PreviewRenderer preview, PreviewFrame frame)
+    {
+        var image = new byte[frame.Width * frame.Height * 4];
+        preview.ReadPixels(frame, image);
+        return image;
+    }
+
+    /// <summary>Three sets (two straight with gaps, a sine), two single Bézier strips, shadow, transparent background, an alpha source.</summary>
+    private static RenderScene ShadowBezierScene()
+    {
+        var builder = new SceneBuilder(RenderScenes.Width, RenderScenes.Height);
+        var a = builder.Source(SyntheticSources.Create(400, 300, SyntheticSources.Gradient(400, 300, 0)));
+        var b = builder.Source(SyntheticSources.Create(900, 600, SyntheticSources.Gradient(900, 600, 1), SourceSampleType.UInt16));
+        var d = builder.Source(SyntheticSources.Create(200, 150, SyntheticSources.WithAlpha(SyntheticSources.Gradient(200, 150, 3), 200, 150),
+            SourceSampleType.UInt8, SourceAlphaMode.Premultiplied), new SourceTransform(new RelPoint(0.08, 0.04), 0.75, 15));
+        builder.TransparentBackground();
+        builder.Shadow(0.004, 0.5, 0.004, 0.003);
+        var s1 = builder.Set(new StraightGeometry(45, RelLength.Zero), 0.06, 0.01, a, d);
+        var s2 = builder.Set(new StraightGeometry(-45, RelLength.Zero), 0.06, 0.01, b, a);
+        builder.Set(new SineGeometry(0, new RelLength(0.03), 2, 0), 0.05, null, b);
+        builder.Pattern(s1, s2, WeavePattern.Twill2x1);
+        builder.Bezier(0.05, d, (-0.4, -0.25), (-0.15, -0.1), (0.1, 0.15), (0.4, 0.25));
+        builder.Bezier(0.05, b, (-0.4, 0.28), (-0.1, 0.05), (0.15, -0.1), (0.4, -0.22));
+        return builder.Build(nameof(ShadowBezierScene));
+    }
+
     [Fact]
     public void Pending_cells_show_a_placeholder_instead_of_transparency()
     {

@@ -66,7 +66,7 @@ jobs:
     name: build + test (Linux)
     if: github.repository == 'czyzewskimikolaj-tech/PW'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -329,6 +329,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "vpk $env:VPK_VERSION install failed" }
           & (Join-Path $tools 'vpk.exe') pack --packId $props.InstallerPackId --packVersion $props.Version `
             --packDir app-pack --mainExe PhotoWeaving.App.exe --packTitle $props.InstallerPackId --runtime win-x64 `
+            --icon src/PhotoWeaving.App/Assets/Icons/pw-app.ico `
             --noPortable --outputDir installer --skip-updates --legacyConsole --yes
           if ($LASTEXITCODE -ne 0) { throw "vpk pack exited with $LASTEXITCODE" }
           Get-ChildItem installer -File | ForEach-Object { Write-Host "$($_.Name) $([math]::Round($_.Length / 1MB, 1)) MB" }

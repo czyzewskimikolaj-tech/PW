@@ -4,7 +4,6 @@ using PhotoWeaving.Core.Model;
 using PhotoWeaving.Imaging.Export;
 using PhotoWeaving.Imaging.Sources;
 using PhotoWeaving.Render.Reference;
-using PhotoWeaving.Render.Tests.Scenes;
 using Xunit.Abstractions;
 
 namespace PhotoWeaving.Cli.Tests;

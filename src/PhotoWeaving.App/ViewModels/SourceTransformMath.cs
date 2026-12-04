@@ -3,7 +3,7 @@ using PhotoWeaving.Core.Model;
 namespace PhotoWeaving.App.ViewModels;
 
 /// <summary>
-/// Source placement edits shared by the source panel (numeric fields, buttons) and the canvas gestures (TRN2).
+/// Source placement edits shared by the source panel (numeric fields, buttons) and the canvas gestures.
 /// Pure functions on <see cref="SourceTransform"/>: the offset is the source centre relative to the canvas
 /// centre in units of the longer canvas side, so rotating or scaling with the source centre as pivot keeps the offset.
 /// Fill and Fit come from <see cref="Framing"/>; results are validated by <see cref="ProjectEdits.SetSourceTransform"/>.

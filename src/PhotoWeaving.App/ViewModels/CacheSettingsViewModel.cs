@@ -33,6 +33,7 @@ public sealed class CacheSettingsViewModel : ObservableObject
         _unit = bytes % GiB == 0 ? CacheLimitUnit.Gigabytes : CacheLimitUnit.Megabytes;
         _limit = _unit == CacheLimitUnit.Gigabytes ? bytes / GiB : Math.Round((decimal)bytes / MiB, 1);
         PickDirectoryCommand = new AsyncRelayCommand(PickDirectoryAsync);
+        ClearUnusedCommand = new AsyncRelayCommand(ClearUnusedAsync);
     }
 
     public static IReadOnlyList<CacheLimitUnit> Units { get; } = [CacheLimitUnit.Megabytes, CacheLimitUnit.Gigabytes];
@@ -86,6 +87,7 @@ public sealed class CacheSettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ErrorText));
         OnPropertyChanged(nameof(UsageText));
+        OnPropertyChanged(nameof(ClearedText));
     }
 
     /// <summary>Usage of the cache now, as in the status bar.</summary>
@@ -93,6 +95,27 @@ public sealed class CacheSettingsViewModel : ObservableObject
         _owner.Sources.CacheUsageText);
 
     public AsyncRelayCommand PickDirectoryCommand { get; }
+
+    /// <summary>
+    /// After confirmation deletes the cache files the open project does not use, in the current cache folder (not the
+    /// folder being edited); the files of the open project stay.
+    /// </summary>
+    public AsyncRelayCommand ClearUnusedCommand { get; }
+
+    private long? _clearedBytes;
+
+    /// <summary>What the last clearing freed; null before the first one.</summary>
+    public string? ClearedText => _clearedBytes is { } bytes
+        ? string.Format(CultureInfo.CurrentCulture, Localizer.Instance["CacheSettings_Cleared"], SourceTexts.Size(bytes))
+        : null;
+
+    private async Task ClearUnusedAsync()
+    {
+        if (!await _dialogs.ConfirmClearUnusedCacheAsync()) return;
+        _clearedBytes = _owner.ClearUnusedCache();
+        OnPropertyChanged(nameof(UsageText));
+        OnPropertyChanged(nameof(ClearedText));
+    }
 
     /// <summary>Applies the folder and the limit; false when <see cref="ErrorText"/> is set.</summary>
     public bool Apply()

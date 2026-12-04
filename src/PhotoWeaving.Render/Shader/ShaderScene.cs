@@ -45,12 +45,19 @@ internal readonly record struct ShadowShape(double OffsetX, double OffsetY, doub
 /// <param name="Min">Lowest strip number on the canvas frame (order map window).</param>
 internal sealed record SetSlot(int Position, StripSetLayout Layout, CentrelineKind Kind, int[] Sources, ShadowShape Shadow, int Min)
 {
+    /// <summary>The set's strips cast the project shadow (<see cref="StripSet.CastsShadow"/>).</summary>
+    public bool CastsShadow { get; init; } = true;
+
     public double PitchPx => Layout.PitchPx;
     public double HalfWidthPx => Layout.HalfWidthPx;
 }
 
 /// <summary>One single Bézier strip (list index), its source slot (−1 = transparent) and limited shadow.</summary>
-internal sealed record BezierSlot(int ListIndex, int Source, ShadowShape Shadow);
+internal sealed record BezierSlot(int ListIndex, int Source, ShadowShape Shadow)
+{
+    /// <summary>The strip casts the project shadow (<see cref="BezierStrip.CastsShadow"/>).</summary>
+    public bool CastsShadow { get; init; } = true;
+}
 
 /// <summary>One project source with pixels: centred frame coordinates → source (model) pixels, edge and image scale.</summary>
 internal sealed record SourceSlot(int Index, SourceId Id, ISourceImage Image, Affine2D CentredToModel, double ModelWidth,
@@ -106,7 +113,8 @@ internal sealed class ShaderScene
         Frame = frame;
         ColorSpace = project.ColorSpace;
         var shadow = project.Shadow;
-        ShadowOn = shadow.Enabled && shadow.Opacity > 0;
+        ShadowOn = shadow.Enabled && shadow.Opacity > 0
+            && (project.StripSets.Any(s => s.CastsShadow) || project.BezierStrips.Any(b => b.CastsShadow));
         ShadowOpacity = shadow.Opacity;
         HasOverrides = project.Overrides.Entries.Count > 0;
         HasOverrideCycles = HasOverrides && OverrideCycle(project.Overrides.Entries);
@@ -149,14 +157,20 @@ internal sealed class ShaderScene
             };
             var cycle = set.SourceIds.Select(id => slotOf.TryGetValue(id, out var slot) ? slot : -1).ToArray();
             var min = StripSetLayout.Create(set, canvasFrame).NumberRange.Min;
-            return new SetSlot(position, layout, kind, cycle, ShadowShape.Limited(shadow, frame, layout.ShadowLimitPx), min);
+            return new SetSlot(position, layout, kind, cycle, ShadowShape.Limited(shadow, frame, layout.ShadowLimitPx), min)
+            {
+                CastsShadow = set.CastsShadow,
+            };
         }).ToArray();
         if (project.BezierStrips.Count > 0)
         {
             BezierIndex = WeaveScene.Create(project, frame).BezierIndex;
             Beziers = BezierIndex.Strips.Select(shape => new BezierSlot(shape.ListIndex,
                 shape.SourceId is { } id && slotOf.TryGetValue(id, out var j) ? j : -1,
-                ShadowShape.Limited(shadow, frame, shape.ShadowLimitPx))).ToArray();
+                ShadowShape.Limited(shadow, frame, shape.ShadowLimitPx))
+            {
+                CastsShadow = project.BezierStrips[shape.ListIndex].CastsShadow,
+            }).ToArray();
             foreach (var b in Beziers)
                 if (b.Source >= 0) BezierSources |= 1 << b.Source;
         }
@@ -221,7 +235,7 @@ internal sealed class ShaderScene
     /// <item>sets that reach the block (<see cref="Touches"/>) and their sources;</item>
     /// <item>opaque sources: the crop has alpha 1 and every sample point of the block (shadow taps included) lies at
     /// least ½ output px inside the source, so alpha and edge weight are exactly 1;</item>
-    /// <item>casters: a set casts nothing into the block when every q = p − offset lies in a gap at least B / 2 · G.y
+    /// <item>casters: a set whose switch is off casts nothing; a set casts nothing into the block when every q = p − offset lies in a gap at least B / 2 · G.y
     /// from the strips, and its shadow is invisible when every p lies inside one strip h (full coverage, opaque source)
     /// and every q has h nearest: the shadow then only darkens layers below h's opaque layer (no receiver neighbour
     /// slots, no caster neighbour slots);</item>
@@ -234,7 +248,9 @@ internal sealed class ShaderScene
     {
         var sets = v.Sets.Where(p => Touches(Sets[p], block)).ToArray();
         var reach = 1.0;
-        if (v.Shadow) foreach (var p in sets) reach = Math.Max(reach, Sets[p].Shadow.SampleReach + 1);
+        if (v.Shadow)
+            foreach (var p in sets)
+                if (Sets[p].CastsShadow) reach = Math.Max(reach, Sets[p].Shadow.SampleReach + 1);
         var sources = sets.SelectMany(p => Sets[p].Sources).Where(j => j >= 0).Distinct().Order().ToArray();
         var opaque = 0;
         foreach (var j in sources)
@@ -243,7 +259,7 @@ internal sealed class ShaderScene
         var casters = 0;
         if (v.Shadow)
             foreach (var p in sets)
-                if (!ShadowInvisible(v, sets, p, block, opaque)) casters |= 1 << p;
+                if (Sets[p].CastsShadow && !ShadowInvisible(v, sets, p, block, opaque)) casters |= 1 << p;
         var (overrides, cycles) = v.Overrides ? OverridesIn(sets, block, v.OverrideCycles) : (false, false);
         var sites = v.CycleSites;
         if (cycles)
@@ -407,7 +423,7 @@ internal sealed class ShaderScene
     /// </summary>
     public bool Touches(SetSlot s, TileRect tile)
     {
-        var reach = Math.Max(0.5, ShadowOn ? s.Shadow.Reach : 0) + 1;
+        var reach = Math.Max(0.5, ShadowOn && s.CastsShadow ? s.Shadow.Reach : 0) + 1;
         double x0 = tile.X - reach - Frame.CentreX, x1 = tile.X + tile.Width + reach - Frame.CentreX;
         double y0 = tile.Y - reach - Frame.CentreY, y1 = tile.Y + tile.Height + reach - Frame.CentreY;
         var axes = s.Layout.Axes;

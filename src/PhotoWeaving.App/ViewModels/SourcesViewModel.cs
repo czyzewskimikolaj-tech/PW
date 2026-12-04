@@ -124,6 +124,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _pending.Clear();
         _withProxy.Clear();
         _snapshotVersion = 0;
+        ReleaseThumbnails();
         Items.Clear();
         SelectedItem = null;
         _project = project;
@@ -142,6 +143,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         foreach (var item in Items.Where(i => !ids.Contains(i.Id)).ToList())
         {
             Items.Remove(item);
+            item.ShowThumbnailOf(null);
             if (ReferenceEquals(item, _selected)) SelectedItem = null;
         }
         foreach (var id in _tracked.Keys.Where(id => !ids.Contains(id)).ToList()) Untrack(id);
@@ -165,7 +167,11 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
 
             if (_tracked.TryGetValue(source.Id, out var trackedPath))
             {
-                if (SamePath(trackedPath, path)) continue;
+                if (SamePath(trackedPath, path))
+                {
+                    item.ShowThumbnailOf(_service.GetProxy(source.Id), project.ColorSpace);
+                    continue;
+                }
                 Untrack(source.Id);
             }
             item.Path = path;
@@ -190,6 +196,24 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         var epoch = _epoch;
         var files = await _dialogs.PickSourceFilesAsync();
         if (files.Count == 0 || !IsCurrent(epoch)) return;
+        await ImportFilesAsync(files, epoch);
+    }
+
+    /// <summary>Imports image files dropped on the window, with the same limit and messages as <see cref="ImportCommand"/>.</summary>
+    internal async Task ImportDroppedAsync(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return;
+        if (!CanImport)
+        {
+            await _dialogs.ShowMessageAsync(Localizer.Instance["Sources_Title"], Localizer.Instance["Sources_LimitReached"]);
+            return;
+        }
+        await ImportFilesAsync(files, _epoch);
+    }
+
+    // Adds the files as sources in one undo step; with the first two photos the project gets its starting weave.
+    private async Task ImportFilesAsync(IReadOnlyList<string> files, long epoch)
+    {
         var free = MaxSources - _owner.Current.Sources.Count;
         var chosen = files.Take(Math.Max(0, free)).Select(Path.GetFullPath).ToList();
         var skipped = files.Count - chosen.Count;
@@ -212,16 +236,12 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
                 skipped++;
                 continue;
             }
-            // The first source of an empty project sets the canvas size (base source).
-            if (next.Sources.Count == 0 && Canvas.TryCreate(info!.WidthPx, info.HeightPx, next.Canvas.Dpi).Canvas is { } canvas
-                && ProjectEdits.CanSetCanvas(next, canvas))
-                next = ProjectEdits.SetCanvas(next, canvas);
             next = ProjectEdits.AddSource(next, info!.WidthPx, info.HeightPx, new SourceFileRef(path) { Fingerprint = fingerprint },
                 out var id);
             seeded.Add((id, path, new SourceCheck(id, SourceFileState.Unchanged, fingerprint)));
         }
         foreach (var (id, path, check) in seeded) _checks[id] = (path, check);
-        if (seeded.Count > 0) _owner.ApplyEdit(next);
+        if (seeded.Count > 0) _owner.ApplyEdit(ProjectEdits.WeaveImported(next, seeded.Select(x => x.Id).ToList()));
 
         if (skipped > 0)
             messages.Add(string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sources_LimitSkipped"], MaxSources, skipped));
@@ -348,6 +368,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         if (check.State == SourceFileState.Missing || check.Current is null)
         {
             item.State = SourceItemState.Missing;
+            item.ShowThumbnailOf(null);
             return;
         }
         if (check.State == SourceFileState.Changed) item.Warning = SourceWarning.ChangedSinceSave;
@@ -355,6 +376,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _tracked[source.Id] = source.File.Path;
         if (_service.Current[source.Id] is { } status) item.Apply(status);
         else item.State = SourceItemState.Loading;
+        item.ShowThumbnailOf(_service.GetProxy(source.Id), _project.ColorSpace);
     }
 
     private void Untrack(SourceId id)
@@ -362,6 +384,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _tracked.Remove(id);
         _disposals.Add(_service.RemoveAsync(id));
         _disposals.RemoveAll(t => t.IsCompleted);
+        Find(id)?.ShowThumbnailOf(null);
         if (_withProxy.Remove(id)) ProxiesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -392,6 +415,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
             var hadProxy = _withProxy.Contains(item.Id);
             var wasLoading = item.State == SourceItemState.Loading;
             item.Apply(status);
+            item.ShowThumbnailOf(_service.GetProxy(item.Id), _project.ColorSpace);
             var hasProxy = status.Stage is not (SourceStage.Loading or SourceStage.Failed);
             if (hasProxy != hadProxy || (hasProxy && wasLoading))
             {
@@ -409,7 +433,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         if (!_disposed) RefreshCacheUsage();
     }, null);
 
-    private void RefreshCacheUsage()
+    internal void RefreshCacheUsage()
     {
         var status = _store.GetStatus();
         CacheUsageText = status.IsAvailable
@@ -436,6 +460,11 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         ImportCommand.Refresh();
     }
 
+    private void ReleaseThumbnails()
+    {
+        foreach (var item in Items) item.ShowThumbnailOf(null);
+    }
+
     private static bool SamePath(string a, string b) =>
         string.Equals(a, b, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
@@ -445,6 +474,7 @@ public sealed class SourcesViewModel : ObservableObject, IAsyncDisposable
         _disposed = true;
         _store.Changed -= OnStoreChanged;
         Localizer.Instance.CultureChanged -= OnCultureChanged;
+        ReleaseThumbnails();
         RetireService();
         await Task.WhenAll(_disposals).ConfigureAwait(false);
     }

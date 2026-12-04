@@ -26,7 +26,6 @@
     <ProjectReference Include="..\..\src\PhotoWeaving.Cli\PhotoWeaving.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\PhotoWeaving.Render.Tests\Scenes\ColorDifference.cs" Link="ColorDifference.cs" />
     <Compile Include="..\PhotoWeaving.Imaging.Tests\Sources\LeakMeter.cs" Link="LeakMeter.cs" />
   </ItemGroup>
   <ItemGroup>

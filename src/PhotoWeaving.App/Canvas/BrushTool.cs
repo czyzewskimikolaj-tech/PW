@@ -169,20 +169,28 @@ public sealed class BrushTool : ICanvasTool
         var r = Settings.RadiusDip;
         context.DrawEllipse(null, style.Halo, c, r, r);
         context.DrawEllipse(null, style.Line, c, r, r);
-        // Mode mark: a small triangle pointing up („góra”) or down („dół”).
-        const double s = 4;
-        var dir = Settings.Mode == BrushMode.Up ? -1 : 1;
+        // Mode mark: an arrow up in the accent colour (on top) or down in the light handle colour (underneath).
+        var up = Settings.Mode == BrushMode.Up;
+        var fill = up ? style.Accent : style.Fill;
+        var f = up ? 1 : -1;
         var geometry = new StreamGeometry();
         using (var g = geometry.Open())
         {
-            g.BeginFigure(new Point(c.X, c.Y + dir * s), true);
-            g.LineTo(new Point(c.X - s, c.Y - dir * s));
-            g.LineTo(new Point(c.X + s, c.Y - dir * s));
+            g.BeginFigure(Mark(c, f, 0, -ArrowHalfLength), true);
+            foreach (var (x, y) in ArrowOutline) g.LineTo(Mark(c, f, x, y));
             g.EndFigure(true);
         }
-        context.DrawGeometry(style.Accent, style.Halo, geometry);
-        context.DrawGeometry(style.Accent, null, geometry);
+        context.DrawGeometry(fill, style.Halo, geometry);
+        context.DrawGeometry(fill, null, geometry);
     }
+
+    private const double ArrowHalfLength = 8;
+
+    /// <summary>Outline of the up arrow after its tip (0, −<see cref="ArrowHalfLength"/>), in DIP around the pointer.</summary>
+    private static readonly (double X, double Y)[] ArrowOutline =
+        [(6, -1), (2.5, -1), (2.5, ArrowHalfLength), (-2.5, ArrowHalfLength), (-2.5, -1), (-6, -1)];
+
+    private static Point Mark(Point centre, int flip, double x, double y) => new(centre.X + x, centre.Y + flip * y);
 
     private CrossingPick? PickAt(Project p, Point canvasPx)
     {

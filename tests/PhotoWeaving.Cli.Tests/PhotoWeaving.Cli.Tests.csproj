@@ -17,7 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\PhotoWeaving.Render.Tests\Scenes\ColorDifference.cs" Link="ColorDifference.cs" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

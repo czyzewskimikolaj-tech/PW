@@ -75,25 +75,32 @@ public static class ProjectExport
 
         var format = ProjectRender.FormatFor(request.Targets);
         var cache = new SourceTileCache(request.SourceTileCacheBytes);
-        ProjectTileSource source;
-        if (readiness.FullResolutionAllowed)
+        try
         {
-            source = ProjectRender.FromPyramids(project, request.Sources, format, cache, request.Renderer);
-        }
-        else
-        {
-            var canvas = project.Canvas;
-            var longest = request.Targets.Max(t => Math.Max(ExportChecks.OutputSize(canvas.WidthPx, canvas.HeightPx, t).Width,
-                ExportChecks.OutputSize(canvas.WidthPx, canvas.HeightPx, t).Height));
-            source = ProjectRender.FromProxies(project, request.Sources, longest, format, cache, request.Renderer);
-        }
+            ProjectTileSource source;
+            if (readiness.FullResolutionAllowed)
+            {
+                source = ProjectRender.FromPyramids(project, request.Sources, format, cache, request.Renderer);
+            }
+            else
+            {
+                var canvas = project.Canvas;
+                var longest = request.Targets.Max(t => Math.Max(ExportChecks.OutputSize(canvas.WidthPx, canvas.HeightPx, t).Width,
+                    ExportChecks.OutputSize(canvas.WidthPx, canvas.HeightPx, t).Height));
+                source = ProjectRender.FromProxies(project, request.Sources, longest, format, cache, request.Renderer);
+            }
 
-        using (source)
+            using (source)
+            {
+                var targets = readiness.FullResolutionAllowed ? request.Targets : request.Targets.Select(t => Rescaled(t, project.Canvas, source)).ToList();
+                ITileSource frame = request.Region is { } region ? new RegionTileSource(source, region) : source;
+                var job = Job(request, frame) with { Targets = targets, Readiness = readiness };
+                return Exporter.Run(job, progress, cancellationToken);
+            }
+        }
+        finally
         {
-            var targets = readiness.FullResolutionAllowed ? request.Targets : request.Targets.Select(t => Rescaled(t, project.Canvas, source)).ToList();
-            ITileSource frame = request.Region is { } region ? new RegionTileSource(source, region) : source;
-            var job = Job(request, frame) with { Targets = targets, Readiness = readiness };
-            return Exporter.Run(job, progress, cancellationToken);
+            cache.Clear();
         }
     }
 

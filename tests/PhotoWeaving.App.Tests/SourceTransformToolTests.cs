@@ -47,7 +47,7 @@ public sealed class SourceTransformToolTests
     {
         var start = t.Transform;
         var centre = t.Tool.Overlay()!.Centre;
-        // "Dopasuj" fills the view height: the handle above the top edge would be outside, so it sits inside
+        // "Fit in canvas" fills the view height: the handle above the top edge would be outside, so it sits inside
         Assert.True(new Rect(canvas.Bounds.Size).Contains(t.Tool.Overlay()!.RotateHandle));
         // Ctrl + drag a quarter turn clockwise on screen (y down)
         Drag(window, centre + new Vector(100, 0), [centre + new Vector(70, 70), centre + new Vector(0, 100)], RawInputModifiers.Control);
@@ -281,17 +281,17 @@ public sealed class SourceTransformToolTests
         }
     }
 
-    /// <summary>Window 640×400 with the canvas and the tool; the source is selected and placed with "Dopasuj" (all handles visible).</summary>
+    /// <summary>Window 640×400 with the canvas and the tool; the source is selected and placed with "Fit in canvas" (all handles visible).</summary>
     private static void WithTool(Action<Fixture, Window, PreviewCanvas> body) => Ui.Run(() =>
     {
-        var root = Directory.CreateTempSubdirectory("pw-trn2-");
+        var root = Directory.CreateTempSubdirectory("pw-transform-");
         // The wheel settle pause runs on this clock: a slow machine cannot split one wheel gesture in two.
         var clock = new ManualClock();
         var vm = new ProjectViewModel(AppSettings.Defaults(root.FullName), new PanelsTests.NoDialogs(), clock);
         var panels = new PanelsViewModel(vm);
         SourceId id = default;
         vm.ApplyEdit(p => ProjectEdits.AddSource(ProjectEdits.SetCanvas(p, Core.Model.Canvas.TryCreate(300, 200).Canvas!),
-            400, 300, new SourceFileRef(Path.Combine(Path.GetTempPath(), "trn2-source.jpg")), out id));
+            400, 300, new SourceFileRef(Path.Combine(Path.GetTempPath(), "transform-source.jpg")), out id));
         vm.ApplyEdit(p => ProjectEdits.SetSourceTransform(p, id, SourceTransformMath.Fit(p.Canvas, p.Sources[0])));
         vm.Sources.SelectedItem = vm.Sources.Find(id);
         var canvas = new PreviewCanvas { Scene = new CanvasScene(vm.Project) };

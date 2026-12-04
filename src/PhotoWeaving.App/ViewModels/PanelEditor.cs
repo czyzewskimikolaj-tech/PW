@@ -142,13 +142,17 @@ public sealed class PanelEditor : ObservableObject
 
     public void RememberGeometry(StripSetId set, SetGeometry geometry) => _geometryMemory[(set, geometry.GetType())] = geometry;
 
-    /// <summary>"Set N" with N = position in the set list (the number the UI shows).</summary>
+    /// <summary>Name the user gave the set, else "Set N" with the number the set got at creation.</summary>
     public string SetTitle(StripSetId id)
     {
         if (id.IsBezierStrips) return Localizer.Instance["Sets_BezierTitle"];
-        var index = Project.StripSets.FindIndex(s => s.Id == id);
-        return string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_ItemTitle"], index + 1);
+        var set = Project.StripSets.FirstOrDefault(s => s.Id == id);
+        if (set?.Name is { } name) return name;
+        return DefaultSetTitle(set?.Number ?? 0);
     }
+
+    public static string DefaultSetTitle(int number) =>
+        string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Sets_ItemTitle"], number);
 
     public string SourceName(SourceId id)
     {

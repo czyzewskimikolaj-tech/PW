@@ -41,6 +41,17 @@
         <ComboBox x:Name="BezierSourceBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding SourceOptions}"
                   SelectedItem="{Binding SelectedSourceOption}" AutomationProperties.Name="{l:Tr Bezier_Source}" />
       </Grid>
+      <!-- One shadow row, as in the set inspector: the project switch while the project shadow is off, the strip's own
+           switch once it is on (shadow parameters shared, on the canvas tab). -->
+      <Grid ColumnDefinitions="*,Auto">
+        <CheckBox x:Name="BezierShadowBox" Content="{l:Tr Set_ShadowEnabled}" IsChecked="{Binding Shadow.IsEnabled}"
+                  IsVisible="{Binding !Shadow.IsEnabled}" />
+        <CheckBox x:Name="BezierCastsShadowBox" Content="{l:Tr Bezier_CastsShadow}" IsChecked="{Binding CastsShadow}"
+                  IsVisible="{Binding Shadow.IsEnabled}" />
+        <Button x:Name="BezierShadowSettingsButton" Grid.Column="1" Margin="4,0,0,0" Padding="8,0" Content="{l:Tr Set_ShadowSettings}"
+                Command="{Binding ShowShadowSettingsCommand}" IsVisible="{Binding Shadow.IsEnabled}"
+                ToolTip.Tip="{l:Tr Set_ShadowSettingsName}" AutomationProperties.Name="{l:Tr Set_ShadowSettingsName}" />
+      </Grid>
     </StackPanel>
     <TextBlock Classes="section" Text="{l:Tr Set_PatternsSection}" IsVisible="{Binding HasPairs}" />
     <ItemsControl ItemsSource="{Binding Pairs}">

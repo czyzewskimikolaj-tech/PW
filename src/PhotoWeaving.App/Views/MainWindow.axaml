@@ -2,9 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:PhotoWeaving.App.Localization"
         xmlns:cv="using:PhotoWeaving.App.CanvasView"
+        xmlns:vm="using:PhotoWeaving.App.ViewModels"
+        xmlns:i="using:PhotoWeaving.App.Views.Inspector"
         x:Class="PhotoWeaving.App.Views.MainWindow"
         Title="{l:Tr App_Title}"
-        Background="{DynamicResource Pw.Brush.Window}">
+        Icon="avares://PhotoWeaving.App/Assets/Icons/pw-app.ico"
+        Background="{DynamicResource Pw.Brush.Window}"
+        DragDrop.AllowDrop="True">
   <!-- Shell layout. Panel and canvas content goes into the
        named ContentControl slots: LeftPanelSlot, RightPanelSlot, CanvasSlot. -->
   <DockPanel x:Name="RootPanel">
@@ -50,22 +54,39 @@
             </MenuItem>
           </Menu>
         </Border>
+        <!-- What the canvas and the panels edit now (photo or strips); hidden without a selection. Beside the tools,
+             so they keep their place when it appears. -->
+        <Border x:Name="ModeIndicator" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsVisible="False">
+          <Panel>
+            <TextBlock x:Name="ModePhotoText" Text="{l:Tr Mode_Photo}" IsVisible="False" />
+            <TextBlock x:Name="ModeStripsText" Text="{l:Tr Mode_Strips}" IsVisible="False" />
+          </Panel>
+        </Border>
 
         <Border x:Name="ToolbarArea" Grid.Column="1" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="2">
             <ToggleButton x:Name="SelectToolButton" Classes="tool" IsChecked="True" Click="OnSelectToolClick"
                           ToolTip.Tip="{l:Tr Tool_Select_Tip}" AutomationProperties.Name="{l:Tr Tool_Select}">
-              <PathIcon Data="{StaticResource Pw.Icon.Select}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Select}" />
+                <TextBlock Text="{l:Tr Tool_Select_Label}" />
+              </StackPanel>
             </ToggleButton>
             <ToggleButton x:Name="CurveToolButton" Classes="tool" IsEnabled="False" Click="OnCurveToolClick"
                           ToolTip.Tip="{l:Tr Tool_Curve_Unavailable}" ToolTip.ShowOnDisabled="True"
                           AutomationProperties.Name="{l:Tr Tool_Curve}">
-              <PathIcon Data="{StaticResource Pw.Icon.Curve}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Curve}" />
+                <TextBlock Text="{l:Tr Tool_Curve_Label}" />
+              </StackPanel>
             </ToggleButton>
             <ToggleButton x:Name="BrushToolButton" Classes="tool" IsEnabled="False" Click="OnBrushToolClick"
                           ToolTip.Tip="{l:Tr Tool_Brush_Unavailable}" ToolTip.ShowOnDisabled="True"
                           AutomationProperties.Name="{l:Tr Tool_Brush}">
-              <PathIcon Data="{StaticResource Pw.Icon.Brush}" />
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Pw.Icon.Brush}" />
+                <TextBlock Text="{l:Tr Tool_Brush_Label}" />
+              </StackPanel>
             </ToggleButton>
           </StackPanel>
         </Border>
@@ -92,12 +113,16 @@
       </Grid>
     </Border>
 
-    <!-- Status bar: zoom, canvas size, cache usage, fragments being computed (only while any are).
+    <!-- Status bar: zoom (a click opens the zoom menu), canvas size, cache usage, fragments being computed (only while
+         any are); how to use the active tool at the right edge once a project is attached.
          The preview problem fills the rest and is shortened at the window edge (whole text in its tooltip). -->
     <Border x:Name="StatusBarArea" Classes="statusbar" DockPanel.Dock="Bottom">
       <DockPanel HorizontalSpacing="4">
         <TextBlock Text="{l:Tr Status_Zoom}" />
-        <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        <Button x:Name="ZoomButton" Classes="statusValue" Focusable="True" IsEnabled="False"
+                AutomationProperties.HelpText="{l:Tr Status_Zoom_Tip}" ToolTip.Tip="{l:Tr Status_Zoom_Tip}">
+          <TextBlock x:Name="ZoomValue" Classes="value" Text="{l:Tr Status_NoValue}" />
+        </Button>
         <Rectangle Classes="separatorV" Height="12" />
         <TextBlock Text="{l:Tr Status_CanvasSize}" />
         <TextBlock x:Name="CanvasSizeValue" Classes="value" Text="{l:Tr Status_NoValue}" />
@@ -106,6 +131,8 @@
         <TextBlock x:Name="CacheValue" Classes="value" Text="{l:Tr Status_NoValue}" />
         <Rectangle x:Name="PendingSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PendingValue" Classes="value" IsVisible="False" />
+        <TextBlock x:Name="ToolHintText" DockPanel.Dock="Right" Classes="caption" IsVisible="False"
+                   TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
         <Rectangle x:Name="PreviewErrorSeparator" Classes="separatorV" Height="12" IsVisible="False" />
         <TextBlock x:Name="PreviewErrorText" Classes="caption error" IsVisible="False" TextTrimming="CharacterEllipsis" />
       </DockPanel>
@@ -145,13 +172,57 @@
       </DockPanel>
     </Border>
 
-    <!-- Canvas: fills the rest. -->
+    <!-- Canvas: fills the rest. Over it: the start card while the project has no photos and the hint to add
+         a second one. -->
     <Border x:Name="CanvasArea" Classes="canvasHost">
-      <ContentControl x:Name="CanvasSlot"
-                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-        <!-- Empty until the project view model feeds the canvas. -->
-        <cv:PreviewCanvas x:Name="PreviewCanvas" />
-      </ContentControl>
+      <Panel>
+        <ContentControl x:Name="CanvasSlot"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <!-- Empty until the project view model feeds the canvas. -->
+          <cv:PreviewCanvas x:Name="PreviewCanvas" />
+        </ContentControl>
+        <!-- Frame of the edit mode over the canvas edge; no frame without a mode. -->
+        <Border x:Name="CanvasModeFrame" IsHitTestVisible="False" />
+        <Border x:Name="StartCard" x:DataType="vm:StartGuideViewModel" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                MaxWidth="420" Margin="16" Padding="24,20"
+                Background="{DynamicResource Pw.Brush.Panel}" BorderBrush="{DynamicResource Pw.Brush.Divider}"
+                BorderThickness="1" CornerRadius="{DynamicResource Pw.Radius.Overlay}">
+          <StackPanel Spacing="12">
+            <TextBlock x:Name="StartTitle" Classes="title" Text="{l:Tr Start_Title}" TextWrapping="Wrap" />
+            <!-- Canvas size in pixels; further rows (presets) go into this section. -->
+            <StackPanel x:Name="StartCanvasSection" Spacing="4">
+              <TextBlock Classes="label" Text="{l:Tr Start_CanvasSize}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <NumericUpDown x:Name="StartCanvasWidthBox" Width="104" Value="{Binding CanvasWidthPx, UpdateSourceTrigger=Explicit}"
+                               i:EntryCommit.IsEnabled="True" FormatString="0" Increment="100" AutomationProperties.Name="{l:Tr Canvas_Width}" />
+                <TextBlock Text="×" VerticalAlignment="Center" />
+                <NumericUpDown x:Name="StartCanvasHeightBox" Width="104" Value="{Binding CanvasHeightPx, UpdateSourceTrigger=Explicit}"
+                               i:EntryCommit.IsEnabled="True" FormatString="0" Increment="100" AutomationProperties.Name="{l:Tr Canvas_Height}" />
+                <TextBlock Classes="caption" Text="{l:Tr Unit_Px}" VerticalAlignment="Center" />
+                <Button x:Name="StartSwapOrientationButton" Content="{l:Tr Start_SwapOrientation}" Command="{Binding SwapOrientationCommand}"
+                        ToolTip.Tip="{l:Tr Start_SwapOrientation_Tip}" AutomationProperties.Name="{l:Tr Start_SwapOrientation_Tip}" />
+              </StackPanel>
+              <TextBlock x:Name="StartCanvasError" Classes="caption error" TextWrapping="Wrap" Text="{Binding CanvasError}"
+                         IsVisible="{Binding HasCanvasError}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="StartAddPhotosButton" Classes="accent" Content="{l:Tr Start_AddPhotos}" />
+              <Button x:Name="StartOpenProjectButton" Content="{l:Tr Start_OpenProject}" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step1}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step2}" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Text="{l:Tr Start_Step3}" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="SecondPhotoHint" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="16" Padding="12,6"
+                Background="{DynamicResource Pw.Brush.Panel}" BorderBrush="{DynamicResource Pw.Brush.Divider}"
+                BorderThickness="1" CornerRadius="{DynamicResource Pw.Radius.Overlay}">
+          <TextBlock x:Name="SecondPhotoHintText" Text="{l:Tr Start_SecondPhotoHint}" TextWrapping="Wrap" />
+        </Border>
+      </Panel>
     </Border>
   </DockPanel>
 </Window>

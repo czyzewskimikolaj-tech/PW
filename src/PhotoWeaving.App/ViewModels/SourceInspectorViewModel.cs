@@ -24,14 +24,18 @@ public sealed class SourceInspectorViewModel : ObservableObject
         _editor = editor;
         Id = id;
         X = new NumberFieldViewModel(editor, "SourceInspector_X", NumberKind.Length, () => Source.Transform.Offset.X,
-            v => Edit(s => SourceTransformMath.WithOffset(s.Transform, s.Transform.Offset with { X = v })), -OffsetSliderRange, OffsetSliderRange);
+            v => Edit(s => SourceTransformMath.WithOffset(s.Transform, s.Transform.Offset with { X = v })), -OffsetSliderRange, OffsetSliderRange,
+            defaultValue: () => NewSourceTransform.Offset.X);
         Y = new NumberFieldViewModel(editor, "SourceInspector_Y", NumberKind.Length, () => Source.Transform.Offset.Y,
-            v => Edit(s => SourceTransformMath.WithOffset(s.Transform, s.Transform.Offset with { Y = v })), -OffsetSliderRange, OffsetSliderRange);
+            v => Edit(s => SourceTransformMath.WithOffset(s.Transform, s.Transform.Offset with { Y = v })), -OffsetSliderRange, OffsetSliderRange,
+            defaultValue: () => NewSourceTransform.Offset.Y);
         Scale = new NumberFieldViewModel(editor, "SourceInspector_Scale", NumberKind.Percent,
             () => SourceTransformMath.MagnificationPercent(_editor.Project.Canvas, Source),
-            v => Edit(s => SourceTransformMath.WithMagnificationPercent(_editor.Project.Canvas, s, v)), ScaleSliderMinimum, ScaleSliderMaximum, plainDecimals: 1);
+            v => Edit(s => SourceTransformMath.WithMagnificationPercent(_editor.Project.Canvas, s, v)), ScaleSliderMinimum, ScaleSliderMaximum, plainDecimals: 1,
+            defaultValue: () => SourceTransformMath.MagnificationPercent(_editor.Project.Canvas, Source with { Transform = NewSourceTransform }));
         Rotation = new NumberFieldViewModel(editor, "SourceInspector_Rotation", NumberKind.Angle, () => Source.Transform.RotationDeg,
-            v => Edit(s => SourceTransformMath.WithRotation(s.Transform, v)), -180, 180, plainDecimals: 1);
+            v => Edit(s => SourceTransformMath.WithRotation(s.Transform, v)), -180, 180, plainDecimals: 1,
+            defaultValue: () => NewSourceTransform.RotationDeg);
         _fields = [X, Y, Scale, Rotation];
 
         FillCommand = new RelayCommand(() => Edit(s => SourceTransformMath.Fill(_editor.Project.Canvas, s)));
@@ -43,6 +47,10 @@ public sealed class SourceInspectorViewModel : ObservableObject
     public SourceId Id { get; }
     public bool Exists => _editor.Project.Sources.Any(s => s.Id == Id);
     private Source Source => _editor.Project.Sources.First(s => s.Id == Id);
+
+    /// <summary>Framing a newly added source gets: "Wypełnij kadr" without rotation.</summary>
+    private SourceTransform NewSourceTransform =>
+        Framing.Fill(_editor.Project.Canvas, Source with { Transform = SourceTransform.Default });
 
     public string Title => _editor.SourceName(Id);
 

@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using PhotoWeaving.App.Localization;
 using PhotoWeaving.Core.Model;
 using PhotoWeaving.Core.Weave;
@@ -54,14 +52,15 @@ public sealed class BackgroundEditorViewModel(PanelEditor editor) : ObservableOb
         }
     }
 
-    public IBrush Swatch => new ImmutableSolidColorBrush(Color.FromRgb(Current.Color.R, Current.Color.G, Current.Color.B));
+    /// <summary>One-line summary for the gap row of a set: the colour as <c>#RRGGBB</c> or "transparency".</summary>
+    public string Summary => Current.IsTransparent ? Localizer.Instance["Background_Transparent"] : ColorHex;
 
     public void Refresh()
     {
+        OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(IsTransparent));
         OnPropertyChanged(nameof(IsColor));
         OnPropertyChanged(nameof(ColorHex));
-        OnPropertyChanged(nameof(Swatch));
     }
 
     public static string Format(ColorRgb8 c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
@@ -92,13 +91,17 @@ public sealed class ShadowEditorViewModel : ObservableObject
     {
         _editor = editor;
         Blur = new NumberFieldViewModel(editor, "Shadow_Blur", NumberKind.Length, () => Current.Blur.Value,
-            v => Edit(s => s with { Blur = new RelLength(v) }), 0, LengthSliderMaximum);
+            v => Edit(s => s with { Blur = new RelLength(v) }), 0, LengthSliderMaximum,
+            defaultValue: () => ShadowSettings.Default.Blur.Value);
         Opacity = new NumberFieldViewModel(editor, "Shadow_Opacity", NumberKind.Percent, () => Current.Opacity * 100,
-            v => Edit(s => s with { Opacity = v / 100 }), 0, 100, plainDecimals: 0);
+            v => Edit(s => s with { Opacity = v / 100 }), 0, 100, plainDecimals: 0,
+            defaultValue: () => ShadowSettings.Default.Opacity * 100);
         OffsetX = new NumberFieldViewModel(editor, "Shadow_OffsetX", NumberKind.Length, () => Current.OffsetX.Value,
-            v => Edit(s => s with { OffsetX = new RelLength(v) }), -LengthSliderMaximum, LengthSliderMaximum);
+            v => Edit(s => s with { OffsetX = new RelLength(v) }), -LengthSliderMaximum, LengthSliderMaximum,
+            defaultValue: () => ShadowSettings.Default.OffsetX.Value);
         OffsetY = new NumberFieldViewModel(editor, "Shadow_OffsetY", NumberKind.Length, () => Current.OffsetY.Value,
-            v => Edit(s => s with { OffsetY = new RelLength(v) }), -LengthSliderMaximum, LengthSliderMaximum);
+            v => Edit(s => s with { OffsetY = new RelLength(v) }), -LengthSliderMaximum, LengthSliderMaximum,
+            defaultValue: () => ShadowSettings.Default.OffsetY.Value);
         _fields = [Blur, Opacity, OffsetX, OffsetY];
     }
 
@@ -123,6 +126,20 @@ public sealed class ShadowEditorViewModel : ObservableObject
     public IReadOnlyList<ShadowClamp> Clamps => Current.Enabled ? ShadowLimits.Clamps(_editor.Project) : [];
 
     public bool HasClamp => Clamps.Count > 0;
+
+    /// <summary>Short warning shown as text under the shadow fields: the limited casters with their working share.</summary>
+    public string ClampSummary
+    {
+        get
+        {
+            var clamps = Clamps;
+            if (clamps.Count == 0) return "";
+            var items = clamps.Select(c => string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Shadow_ClampSummaryItem"],
+                _editor.SetTitle(c.Set), Math.Floor(c.Factor * 100)));
+            return string.Format(CultureInfo.CurrentCulture, Localizer.Instance["Shadow_ClampSummary"],
+                string.Join(", ", items));
+        }
+    }
 
     /// <summary>
     /// Tooltip of the warning icon at blur and offset: header, one line per limited caster with its title and the working
@@ -159,6 +176,7 @@ public sealed class ShadowEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(Clamps));
         OnPropertyChanged(nameof(HasClamp));
         OnPropertyChanged(nameof(ClampTip));
+        OnPropertyChanged(nameof(ClampSummary));
     }
 
     private bool Edit(Func<ShadowSettings, ShadowSettings> change)

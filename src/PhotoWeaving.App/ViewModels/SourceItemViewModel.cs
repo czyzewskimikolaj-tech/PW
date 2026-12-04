@@ -49,6 +49,9 @@ public sealed class SourceItemViewModel : ObservableObject
     private bool _proxyInMemory;
     private ImportErrorCode? _error;
     private SourceWarning _warning;
+    private SourceThumbnail? _thumbnail;
+    private WeakReference<ProxyImage>? _thumbnailProxy;
+    private WorkingColorSpace _thumbnailSpace;
 
     internal SourceItemViewModel(SourceId id, string path, SourcesViewModel owner)
     {
@@ -56,7 +59,6 @@ public sealed class SourceItemViewModel : ObservableObject
         _path = path;
         RelinkCommand = new AsyncRelayCommand(() => owner.RelinkAsync(this), () => CanRelink);
         AcknowledgeWarningCommand = new RelayCommand(() => owner.AcknowledgeWarning(this), () => HasWarning);
-        RemoveCommand = new RelayCommand(() => owner.Remove(this));
     }
 
     public SourceId Id { get; }
@@ -68,6 +70,7 @@ public sealed class SourceItemViewModel : ObservableObject
         {
             if (!SetField(ref _path, value)) return;
             OnPropertyChanged(nameof(FileName));
+            OnPropertyChanged(nameof(AccessibleName));
         }
     }
 
@@ -180,6 +183,10 @@ public sealed class SourceItemViewModel : ObservableObject
         _ => "",
     };
 
+    /// <summary>Name read by screen readers: the row text (file name, state, explanation, warning).</summary>
+    public string AccessibleName => string.Join(Localizer.Instance["List_Separator"],
+        new[] { FileName, StateText, DetailText, WarningText }.Where(t => t.Length > 0));
+
     public string WarningText => _warning switch
     {
         SourceWarning.ChangedSinceSave => Localizer.Instance["Source_Warning_Changed"],
@@ -187,9 +194,11 @@ public sealed class SourceItemViewModel : ObservableObject
         _ => "",
     };
 
+    /// <summary>Small picture of the source made from its proxy; null until the proxy is loaded.</summary>
+    public SourceThumbnail? Thumbnail => _thumbnail;
+
     public AsyncRelayCommand RelinkCommand { get; }
     public RelayCommand AcknowledgeWarningCommand { get; }
-    public RelayCommand RemoveCommand { get; }
 
     internal void Apply(SourceStatus status)
     {
@@ -209,11 +218,30 @@ public sealed class SourceItemViewModel : ObservableObject
         };
     }
 
+    /// <summary>
+    /// Shows <paramref name="proxy"/> as the thumbnail (null: the placeholder). The proxy is only weakly referenced, to
+    /// skip rebuilding the thumbnail while the same proxy stays loaded.
+    /// </summary>
+    internal void ShowThumbnailOf(ProxyImage? proxy, WorkingColorSpace space = WorkingColorSpace.Srgb)
+    {
+        if (proxy is not null && _thumbnail is not null && _thumbnailProxy is not null && _thumbnailSpace == space
+            && _thumbnailProxy.TryGetTarget(out var shown) && ReferenceEquals(shown, proxy))
+            return;
+        var old = _thumbnail;
+        _thumbnail = proxy is null ? null : SourceThumbnail.FromProxy(proxy, space);
+        _thumbnailSpace = space;
+        _thumbnailProxy = proxy is null ? null : new WeakReference<ProxyImage>(proxy);
+        if (ReferenceEquals(old, _thumbnail)) return;
+        OnPropertyChanged(nameof(Thumbnail));
+        old?.Dispose();
+    }
+
     internal void RefreshTexts()
     {
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(DetailText));
         OnPropertyChanged(nameof(WarningText));
+        OnPropertyChanged(nameof(AccessibleName));
     }
 
     private string ProxyOnlyText()

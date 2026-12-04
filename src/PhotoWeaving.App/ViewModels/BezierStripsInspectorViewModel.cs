@@ -15,11 +15,13 @@ public sealed class BezierStripsInspectorViewModel : ObservableObject
     private readonly PanelEditor _editor;
     private BezierStripItemViewModel? _selected;
 
-    public BezierStripsInspectorViewModel(PanelEditor editor)
+    public BezierStripsInspectorViewModel(PanelEditor editor, ShadowEditorViewModel shadow, Action showShadowSettings)
     {
         _editor = editor;
+        Shadow = shadow;
+        ShowShadowSettingsCommand = new RelayCommand(showShadowSettings);
         Width = new NumberFieldViewModel(editor, "Set_Width", NumberKind.Length,
-            () => SelectedStrip?.Width.Value ?? 0, SetWidth, 0.002, 0.25);
+            () => SelectedStrip?.Width.Value ?? 0, SetWidth, 0.002, 0.25, defaultValue: () => NewStripWidth.Value);
         AddCommand = new RelayCommand(Add, () => CanAdd);
         RemoveCommand = new RelayCommand(Remove, () => _selected is not null);
         MoveUpCommand = new RelayCommand(() => Move(+1), () => CanMove(+1));
@@ -43,6 +45,7 @@ public sealed class BezierStripsInspectorViewModel : ObservableObject
             {
                 Width.Refresh();
                 OnPropertyChanged(nameof(SelectedSourceOption));
+                OnPropertyChanged(nameof(CastsShadow));
             });
             RefreshCommands();
         }
@@ -83,6 +86,23 @@ public sealed class BezierStripsInspectorViewModel : ObservableObject
     public ObservableCollection<PairPatternViewModel> Pairs { get; } = [];
     public bool HasPairs => Pairs.Count > 0;
 
+    /// <summary>Project shadow, the same one as on the canvas tab: the main switch and the shared parameters.</summary>
+    public ShadowEditorViewModel Shadow { get; }
+
+    /// <summary>Opens the "Canvas &amp; shadow" tab at the shadow section.</summary>
+    public RelayCommand ShowShadowSettingsCommand { get; }
+
+    /// <summary>The selected strip casts the project shadow (takes the place of the project switch while the project shadow is on).</summary>
+    public bool CastsShadow
+    {
+        get => SelectedStrip?.CastsShadow ?? false;
+        set
+        {
+            if (_editor.IsRefreshing || SelectedStrip is not { } strip || value == strip.CastsShadow) return;
+            if (!_editor.Apply(p => ProjectEdits.SetBezierStripCastsShadow(p, strip.Id, value))) OnPropertyChanged();
+        }
+    }
+
     private BezierStrip? SelectedStrip =>
         _selected is null ? null : _editor.Project.BezierStrips.FirstOrDefault(b => b.Id == _selected.Id);
 
@@ -118,7 +138,9 @@ public sealed class BezierStripsInspectorViewModel : ObservableObject
             OnPropertyChanged(nameof(CanAdd));
             OnPropertyChanged(nameof(LimitText));
             OnPropertyChanged(nameof(SelectedSourceOption));
+            OnPropertyChanged(nameof(CastsShadow));
             Width.Refresh();
+            Shadow.Refresh();
         });
         RefreshCommands();
     }
